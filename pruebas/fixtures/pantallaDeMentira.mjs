@@ -120,6 +120,49 @@ export function pantallaDeMentira() {
   const etiquetas = () => etiquetasDe(html);
 
   /** Lo que hay escrito entre la etiqueta y su cierre, sin otras etiquetas de adentro. */
+  /**
+   * Dónde empieza y dónde termina lo que hay DENTRO de una etiqueta, contando los anidados del mismo
+   * nombre. `null` para las que no pueden contener nada.
+   */
+  const regionInterna = (etiqueta) => {
+    if (SIN_CIERRE.has(etiqueta.tag)) return null;
+    const desde = etiqueta.desde + etiqueta.texto.length;
+    let hondo = 1;
+    let i = desde;
+    while (i < html.length && hondo > 0) {
+      const abre = html.indexOf(`<${etiqueta.tag}`, i);
+      const cierra = html.indexOf(`</${etiqueta.tag}>`, i);
+      if (cierra < 0) return { desde, hasta: html.length };
+      if (abre >= 0 && abre < cierra) { hondo += 1; i = abre + 1; continue; }
+      hondo -= 1;
+      if (hondo === 0) return { desde, hasta: cierra };
+      i = cierra + 1;
+    }
+    return { desde, hasta: Math.min(i, html.length) };
+  };
+
+  /**
+   * Cambiar lo que hay dentro de UNA caja, dejando el resto de la página como estaba.
+   *
+   * En el navegador, escribirle `innerHTML` a una caja no destruye lo que hay fuera de ella: lo que el
+   * mostrador llevaba tecleado en otro campo sigue ahí. Antes esto se guardaba aparte, en el nodo, y la
+   * página no se enteraba: la ficha del carro cuelga su bloque de mantenimiento así y después busca
+   * dentro, y no encontraba nada. Ahora se pega de verdad, y solo se tiran los nodos que estaban DENTRO
+   * de lo reemplazado; los de afuera conservan lo tecleado y se recolocan. (29 de noviembre de 2026.)
+   */
+  const reemplazarRegion = ({ desde, hasta }, texto) => {
+    const delta = texto.length - (hasta - desde);
+    html = html.slice(0, desde) + texto + html.slice(hasta);
+    const antes = campos;
+    campos = new Map();
+    for (const [clave, nodo] of antes) {
+      if (clave >= desde && clave < hasta) continue;        // estaba adentro: en el navegador deja de existir
+      const nueva = clave >= hasta ? clave + delta : clave; // lo de después se corre
+      if (nodo.etiqueta) nodo.etiqueta.desde = nueva;
+      campos.set(nueva, nodo);
+    }
+  };
+
   const textoDe = (etiqueta) => {
     if (SIN_CIERRE.has(etiqueta.tag)) return '';
     const desde = etiqueta.desde + etiqueta.texto.length;
@@ -162,6 +205,30 @@ export function pantallaDeMentira() {
     return new RegExp(`[ \t]${nombre}(?=[ >/=])`).test(pelado);
   };
 
+  /** Lo que trae el atributo `style=` de la etiqueta, como objeto: `display: none` -> { display: 'none' }. */
+  const estiloDe = (etiqueta) => {
+    const crudo = etiqueta.attrs.style ?? '';
+    const fuera = {};
+    for (const parte of crudo.split(';')) {
+      const [nombre, ...resto] = parte.split(':');
+      if (!resto.length) continue;
+      const clave = nombre.trim().replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      if (clave) fuera[clave] = resto.join(':').trim();
+    }
+    return fuera;
+  };
+
+  /** Las etiquetas que cuelgan de ésta, a cualquier profundidad: se sube por la cadena de padres. */
+  const descendientes = (etiqueta) => {
+    const todas = etiquetas();
+    const yo = todas.findIndex((e) => e.desde === etiqueta.desde);
+    if (yo < 0) return [];
+    return todas.filter((e, i) => {
+      for (let j = e.padre; j >= 0; j = todas[j].padre) if (j === yo) return true;
+      return false;
+    });
+  };
+
   const nodoDeEtiqueta = (etiqueta) => {
     // La clave es dónde empieza en el HTML: dentro de un mismo dibujo, el mismo elemento es el mismo nodo
     // (lo que una prueba le deje escrito se queda). Al redibujar, `escribirHtml` los tira todos.
@@ -186,6 +253,12 @@ export function pantallaDeMentira() {
       // Atributos de verdad, no palabras que aparezcan en cualquier parte: `class="caja hidden grande"`
       // daba `hidden: true` y `disabled="disabled"` daba `disabled: false`. Y `hidden` es justo la marca
       // con la que se prenden y apagan los bloques nuevos. (27 de noviembre de 2026.)
+      /**
+       * `style` como objeto, arrancando de lo que diga el atributo `style=` del HTML. La ficha del carro
+       * muestra y esconde sus botones así (`el('frm-borrar').style.display = 'inline-block'`), y sin esto
+       * reventaba con «Cannot set properties of undefined». (29 de noviembre de 2026.)
+       */
+      style: estiloDe(etiqueta),
       disabled: hayAtributo(etiqueta, 'disabled'),
       hidden: hayAtributo(etiqueta, 'hidden'),
       // Escribir `innerHTML` BORRA el texto que había, como en el navegador. Aquí vivían aparte, así que
@@ -193,7 +266,13 @@ export function pantallaDeMentira() {
       // anterior con la caja ya mostrando otra cosa. Pasó de verdad, midiendo el cuadro del carro.
       _html: '',
       get innerHTML() { return this._html; },
-      set innerHTML(valor) { this._html = String(valor); this.textContent = ''; },
+      set innerHTML(valor) {
+        const texto = String(valor);
+        this._html = texto;
+        this.textContent = '';
+        const region = regionInterna(this.etiqueta);
+        if (region) reemplazarRegion(region, texto);
+      },
       textContent: textoDe(etiqueta),
       oyentes: {},
       // Un nodo suelto también puede tener sus propios manejadores: `dibujarEntrada` los engancha al
@@ -202,6 +281,15 @@ export function pantallaDeMentira() {
       focus() { focos.push(this.id); },
       /** Lo mismo que el `closest` del navegador, mirando hacia afuera en el HTML de verdad. */
       closest(selector) { return masCercano(this.etiqueta, selector); },
+      /**
+       * Buscar HACIA ADENTRO, solo entre sus descendientes, como en el navegador. El bloque de
+       * mantenimiento recibe su caja y busca dentro de ella (`raiz.querySelector('#mant-estado')`), y sin
+       * esto la ficha del carro no se podía dibujar. Que sea solo entre sus descendientes importa: buscar
+       * en toda la página encontraría cosas de otra caja y la prueba mediría lo que no es.
+       * (29 de noviembre de 2026.)
+       */
+      querySelector(selector) { return descendientes(this.etiqueta).find((e) => haceJuego(e, selector)) ? nodoDeEtiqueta(descendientes(this.etiqueta).find((e) => haceJuego(e, selector))) : null; },
+      querySelectorAll(selector) { return descendientes(this.etiqueta).filter((e) => haceJuego(e, selector)).map(nodoDeEtiqueta); },
       /** Lo mismo que el `matches` del navegador. Sin él, un manejador con `matches?.()` no haría NADA. */
       matches(selector) { return haceJuego(this.etiqueta, selector); },
     };
@@ -286,6 +374,20 @@ export function pantallaDeMentira() {
     replaceChildren(hijo) {
       escribirHtml(hijo?._html ?? '');
       if (hijo) hijo.isConnected = true;
+    },
+    /**
+     * Pegar HTML sin tirar lo que ya había, como en el navegador. La ficha del carro cuelga así su bloque
+     * de mantenimiento; sin esto, la pantalla revienta al dibujarse. Solo las dos posiciones que el
+     * sistema usa: lo que no entiende lo DICE en vez de pegar en el lugar equivocado en silencio.
+     * (29 de noviembre de 2026.)
+     */
+    insertAdjacentHTML(posicion, texto) {
+      // Pegar NO tira los nodos que ya había: en el navegador, colgar una sección al final no borra los
+      // campos del formulario ni lo que el mostrador llevaba tecleado en ellos. Tirarlos se llevaba por
+      // delante lo que la ficha del carro acababa de escribir en sus campos. (29 de noviembre de 2026.)
+      if (posicion === 'beforeend') { reemplazarRegion({ desde: html.length, hasta: html.length }, String(texto)); return; }
+      if (posicion === 'afterbegin') { reemplazarRegion({ desde: 0, hasta: 0 }, String(texto)); return; }
+      throw new Error(`La pantalla de mentira no sabe pegar en «${posicion}»`);
     },
     addEventListener(tipo, fn) { (oyentes[tipo] ??= []).push(fn); },
   };

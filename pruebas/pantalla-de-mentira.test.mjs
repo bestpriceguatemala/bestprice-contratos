@@ -222,3 +222,64 @@ test('control 22: cada nodo trae su tagName en MAYÚSCULAS, como en el navegador
   assert.equal(p.buscar('#b').tagName, 'BUTTON');
   assert.equal(p.buscar('#f').tagName, 'FORM');
 });
+
+test('control 23: cada nodo trae su style, con lo que diga el atributo del HTML', () => {
+  // La ficha del carro muestra y esconde sus botones con `style.display`, y lee el valor inicial del
+  // atributo para saber cuál está escondido. Sin `style`, la pantalla revienta al dibujarse.
+  const p = pantallaDeMentira();
+  p.contenedor.innerHTML = '<button id="a" style="display: none;">A</button><button id="b">B</button>';
+  assert.equal(p.buscar('#a').style.display, 'none', 'lo que dice el atributo');
+  assert.deepEqual(p.buscar('#b').style, {}, 'sin atributo, vacío — no undefined');
+  p.buscar('#a').style.display = 'inline-block';
+  assert.equal(p.buscar('#a').style.display, 'inline-block', 'y lo que la pantalla le escriba se queda');
+});
+
+test('control 24: insertAdjacentHTML pega sin tirar lo que ya estaba, y se niega a adivinar', () => {
+  // La ficha del carro cuelga así su bloque de mantenimiento, DESPUÉS de haber dibujado el formulario.
+  // Si esto reemplazara en vez de pegar, el formulario desaparecería y la prueba mediría una pantalla
+  // que no es.
+  const p = pantallaDeMentira();
+  p.contenedor.innerHTML = '<form id="f"><input id="a"></form>';
+  p.buscar('#a').value = 'lo que él escribió';
+  p.contenedor.insertAdjacentHTML('beforeend', '<section id="mant">Mantenimiento</section>');
+  assert.ok(p.buscar('#f'), 'lo que ya estaba sigue ahí');
+  assert.equal(p.buscar('#a').value, 'lo que él escribió', 'y conserva lo tecleado: pegar no destruye');
+  assert.ok(p.buscar('#mant'), 'y lo nuevo también');
+  p.contenedor.insertAdjacentHTML('afterbegin', '<h1 id="titulo">Carro</h1>');
+  assert.ok(p.html().indexOf('titulo') < p.html().indexOf('<form'), 'afterbegin va antes');
+  assert.throws(() => p.contenedor.insertAdjacentHTML('vaya-usted-a-saber', '<p>x</p>'), /no sabe pegar/);
+});
+
+test('control 25: querySelector de un nodo busca SOLO entre sus descendientes', () => {
+  // El bloque de mantenimiento recibe su caja y busca dentro de ella. Si esto buscara en toda la página,
+  // encontraría cosas de otra caja y la prueba mediría lo que no es.
+  const p = pantallaDeMentira();
+  p.contenedor.innerHTML = '<div id="uno"><span id="dentro">a</span></div><div id="dos"><span id="otro">b</span></div>';
+  assert.equal(p.buscar('#uno').querySelector('#dentro').id, 'dentro', 'lo suyo sí');
+  assert.equal(p.buscar('#uno').querySelector('#otro'), null, 'lo de la caja de al lado NO');
+  assert.deepEqual(p.buscar('#uno').querySelectorAll('span').map((n) => n.id), ['dentro']);
+  assert.equal(p.buscar('#dentro').querySelector('span'), null, 'un nodo no se encuentra a sí mismo');
+});
+
+test('control 26: escribir innerHTML en una caja se VE en la página y no tira lo de afuera', () => {
+  // La ficha del carro cuelga su bloque de mantenimiento en una caja y después busca dentro. Si lo
+  // escrito se quedara guardado en el nodo sin entrar a la página, no encontraría nada — y así estuvo.
+  const p = pantallaDeMentira();
+  p.contenedor.innerHTML = '<input id="tecleado"><div id="caja"></div><input id="otro">';
+  p.buscar('#tecleado').value = 'lo que él escribió';
+  p.buscar('#caja').innerHTML = '<span id="adentro">hola</span>';
+
+  assert.ok(p.buscar('#adentro'), 'lo escrito se encuentra desde la página');
+  assert.equal(p.buscar('#caja').querySelector('#adentro').id, 'adentro', 'y desde la caja');
+  assert.equal(p.buscar('#tecleado').value, 'lo que él escribió', 'lo de AFUERA conserva lo tecleado');
+  assert.ok(p.buscar('#otro'), 'y lo que venía después sigue existiendo');
+});
+
+test('control 27: lo que estaba DENTRO de la caja deja de existir al reescribirla', () => {
+  const p = pantallaDeMentira();
+  p.contenedor.innerHTML = '<div id="caja"><input id="viejo"></div>';
+  p.buscar('#viejo').value = 'algo';
+  p.buscar('#caja').innerHTML = '<input id="nuevo">';
+  assert.equal(p.buscar('#viejo'), null, 'el de adentro se fue, como en el navegador');
+  assert.equal(p.buscar('#nuevo').value, '', 'y el nuevo llega limpio');
+});

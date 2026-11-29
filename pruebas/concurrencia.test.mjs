@@ -691,7 +691,11 @@ test('estructura: cada pantalla que da de alta guarda con el id decidido de ante
     ['reservas', 'guardarReserva', 'nuevoIdReserva', 1, 1],
     ['clientes', 'guardarCliente', 'nuevoIdCliente', 1, 1],
     ['duenos', 'guardarDueno', 'nuevoIdDueno', 1, 1],
-    ['carros', 'guardarVehiculo', 'nuevoIdVehiculo', 1, 1],
+    // `carros` salió de esta lista el 29 de noviembre de 2026, por la MISMA razón que `dinero` y
+    // `sacarCarro`: desde que la ficha recibe sus aparatos, el guardado entra por un nombre inyectado y
+    // contarlo en el TEXTO ya no dice nada. La propiedad que esta fila cuidaba —que un reintento tras un
+    // tiempo vencido caiga en el mismo documento y no deje dos carros— se prueba APRETÁNDOLA en
+    // pruebas/carros-pantalla.test.mjs («un reintento no deja dos carros»).
     // `sacarCarro` salió de esta lista el 26 de noviembre de 2026, por la MISMA razón que `dinero`: desde
     // que la pantalla recibe sus aparatos, el guardado entra por un nombre inyectado y contarlo en el
     // TEXTO ya no dice nada. La propiedad que estas dos filas cuidaban —que un reintento tras un tiempo

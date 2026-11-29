@@ -597,14 +597,18 @@ test('textoFalloAlGuardarElCarro: un carro que ya no está dice por qué; cualqu
 
 test('estructura: la ficha guarda con guardarVehiculo y los botones del taller con sus escritores, con el texto de fallo de la función pura', () => {
   const codigo = leerFuente('../js/pantallas/carros.js').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
-  assert.equal([...codigo.matchAll(/\bguardarVehiculo\(/g)].length, 1, '«Guardar carro» es el ÚNICO que escribe la ficha');
+  // Desde el 29 de noviembre de 2026 la ficha recibe sus aparatos: el guardado entra por el nombre
+  // inyectado (`guardarElCarro`) y `guardarVehiculo` queda como su valor de siempre, una vez.
+  assert.equal([...codigo.matchAll(/\bguardarElCarro\(/g)].length, 1, '«Guardar carro» es el ÚNICO que escribe la ficha');
+  assert.match(codigo, /guardarElCarro = guardarVehiculo/, 'y su valor de siempre es el escritor de verdad');
   // Desde el 27 de noviembre de 2026 la ficha DICE si es un alta, para que guardar la de un carro que
   // otra computadora borró no lo vuelva a crear.
-  assert.match(codigo, /guardarVehiculo\(await alta\.paraGuardar\(vehiculo\), \{ esAlta: esNuevo \}\)/);
-  assert.match(codigo, /await marcarCarroFueraDeServicio\(carro\.id, motivoTrim\)/);
-  assert.equal([...codigo.matchAll(/await habilitarCarro\(carro\.id\)/g)].length, 2, 'la ficha y la ruta #/habilitar');
+  assert.match(codigo, /guardarElCarro\(await alta\.paraGuardar\(vehiculo\), \{ esAlta: esNuevo \}\)/);
+  assert.match(codigo, /await marcarFuera\(carro\.id, motivoTrim\)/);
+  assert.match(codigo, /marcarFuera = marcarCarroFueraDeServicio/);
+  assert.equal([...codigo.matchAll(/await (habilitarElCarro|habilitarCarro)\(carro\.id\)/g)].length, 2, 'la ficha y la ruta #/habilitar');
   assert.doesNotMatch(codigo, /fueraDeServicio: (true|false)|motivoFueraDeServicio:/, 'ninguna pantalla arma las marcas del taller: eso es del escritor');
-  assert.match(codigo, /aviso\(MENSAJE_FALTA_EL_MOTIVO, 'error'\)/, 'y el motivo obligatorio dice lo mismo en el botón y en el escritor');
+  assert.match(codigo, /avisar\(MENSAJE_FALTA_EL_MOTIVO, 'error'\)/, 'y el motivo obligatorio dice lo mismo en el botón y en el escritor');
   for (const queSeIntentaba of ['guardar el carro', 'marcar el carro', 'habilitar el carro']) {
     assert.ok(codigo.includes(`textoFalloAlGuardarElCarro(error, '${queSeIntentaba}')`), queSeIntentaba);
   }
@@ -677,7 +681,7 @@ test('todo guardado de un carro DICE si es un alta: la capa de datos no lo puede
   // llamada. (Lo descubrió esta misma prueba al estrenarse.)
   const fuente = leerFuente('../js/pantallas/carros.js')
     .split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
-  const llamadas = [...fuente.matchAll(/guardarVehiculo\((?:[^()]|\([^()]*\))*\)/g)].map((m) => m[0]);
+  const llamadas = [...fuente.matchAll(/guardarElCarro\((?:[^()]|\([^()]*\))*\)/g)].map((m) => m[0]);
   assert.ok(llamadas.length > 0, 'la pantalla de carros tiene que guardar carros en alguna parte');
   for (const llamada of llamadas) {
     assert.match(llamada, /esAlta:/, `este guardado no dice si es un alta: ${llamada}`);

@@ -283,12 +283,33 @@ export function formularioHTML() {
     </form>`;
 }
 
-async function dibujarFormulario(contenedor, carroId, flota, contratos, hoy, falloFlota = false, {
+export async function dibujarFormulario(contenedor, carroId, flota, contratos, hoy, falloFlota = false, {
   falloContratos = false, alLlegarTarde = () => {},
-  // Los aparatos de «Borrar carro», con sus valores de siempre: así la ficha se puede apretar en una prueba
-  // sin navegador ni Firebase, igual que las pantallas de dinero.
-  leerLasReservas = cargarReservas, borrarElCarro = borrarCarro,
+  // LOS APARATOS, con sus valores de siempre puestos: así la ficha se puede apretar en una prueba sin
+  // navegador ni Firebase, igual que las pantallas de dinero y la de sacar carro.
+  //
+  // Por qué hacía falta: «Borrar carro» es lo ÚNICO del sistema que no se puede deshacer, y su cableado
+  // no estaba medido — una mutación que borraba el carro EQUIVOCADO dejaba las 3030 pruebas en verde.
+  //
+  // CUIDADO al tocar esta lista: un valor de siempre nunca puede llamarse a sí mismo
+  // (`avisar = (t) => avisar(t)` revienta la pila). Ya pasó en comisiones.js; una prueba lo vigila.
+  // (29 de noviembre de 2026.)
+  doc = typeof document === 'undefined' ? null : document,
+  avisar = aviso,
+  irA = (ruta) => { location.hash = ruta; },
+  preguntarElMotivo = (texto) => prompt(texto),
+  leerLasReservas = cargarReservas,
+  borrarElCarro = borrarCarro,
+  guardarElCarro = guardarVehiculo,
+  marcarFuera = marcarCarroFueraDeServicio,
+  habilitarElCarro = habilitarCarro,
+  acunarIdDeCarro = nuevoIdVehiculo,
 } = {}) {
+  // El `el` de ESTA ficha, contra el documento que le dieron. Tapa a propósito al del módulo (que va
+  // contra el `document` global) para que la ficha se pueda dibujar en una pantalla de mentira.
+  const el = (id) => doc.getElementById(id);
+  const val = (id) => el(id)?.value ?? '';
+  const texto = (id) => val(id).trim();
   const esNuevo = carroId === 'nuevo';
   let carro = null;
 
@@ -304,7 +325,7 @@ async function dibujarFormulario(contenedor, carroId, flota, contratos, hoy, fal
 
   // El id de un carro NUEVO se decide una vez, antes del primer intento: un reintento tras un tiempo vencido
   // cae en el mismo carro y no deja dos con las mismas placas en la flota (H-2). Editar uno que ya existe no lo usa.
-  const alta = altaConIdFijo(nuevoIdVehiculo);
+  const alta = altaConIdFijo(acunarIdDeCarro);
 
   // Setear valores iniciales
   if (carro) {
@@ -354,7 +375,7 @@ async function dibujarFormulario(contenedor, carroId, flota, contratos, hoy, fal
 
     const placas = texto('frm-placas');
     if (!placas) {
-      aviso('Las placas son obligatorias.', 'error');
+      avisar('Las placas son obligatorias.', 'error');
       return;
     }
 
@@ -384,12 +405,12 @@ async function dibujarFormulario(contenedor, carroId, flota, contratos, hoy, fal
       // undefined guardado" (hallazgo importante de la revisión final).
       // `esAlta` dice si esto es un carro NUEVO o la edición de uno que ya existe. Sin eso, guardar la
       // ficha de un carro que otra computadora borró lo REVIVÍA (ver `guardarVehiculo`).
-      const guardado = await guardarVehiculo(await alta.paraGuardar(vehiculo), { esAlta: esNuevo });
+      const guardado = await guardarElCarro(await alta.paraGuardar(vehiculo), { esAlta: esNuevo });
       alta.terminada();
-      aviso(`Carro ${guardado.codigo} guardado.`, 'exito');
-      location.hash = '#/carros';
+      avisar(`Carro ${guardado.codigo} guardado.`, 'exito');
+      irA('#/carros');
     } catch (error) {
-      aviso(textoFalloAlGuardarElCarro(error, 'guardar el carro'), 'error');
+      avisar(textoFalloAlGuardarElCarro(error, 'guardar el carro'), 'error');
       console.error(error);
     } finally {
       el('frm-guardar').disabled = false;
@@ -397,22 +418,22 @@ async function dibujarFormulario(contenedor, carroId, flota, contratos, hoy, fal
   }
 
   async function marcarFueraDeServicio() {
-    const motivo = prompt('¿Por qué está fuera de servicio? (taller, golpe, revisión, etc.)');
+    const motivo = preguntarElMotivo('¿Por qué está fuera de servicio? (taller, golpe, revisión, etc.)');
     if (motivo === null) return; // Canceló
 
     const motivoTrim = motivo.trim();
     if (!motivoTrim) {
-      aviso(MENSAJE_FALTA_EL_MOTIVO, 'error');
+      avisar(MENSAJE_FALTA_EL_MOTIVO, 'error');
       return;
     }
 
     el('frm-fuera').disabled = true;
     try {
-      await marcarCarroFueraDeServicio(carro.id, motivoTrim);
-      aviso('Carro marcado fuera de servicio.', 'exito');
-      location.hash = '#/carros';
+      await marcarFuera(carro.id, motivoTrim);
+      avisar('Carro marcado fuera de servicio.', 'exito');
+      irA('#/carros');
     } catch (error) {
-      aviso(textoFalloAlGuardarElCarro(error, 'marcar el carro'), 'error');
+      avisar(textoFalloAlGuardarElCarro(error, 'marcar el carro'), 'error');
       console.error(error);
     } finally {
       el('frm-fuera').disabled = false;
@@ -422,11 +443,11 @@ async function dibujarFormulario(contenedor, carroId, flota, contratos, hoy, fal
   async function habilitar() {
     el('frm-habilitar').disabled = true;
     try {
-      await habilitarCarro(carro.id);
-      aviso('Carro habilitado de nuevo.', 'exito');
-      location.hash = '#/carros';
+      await habilitarElCarro(carro.id);
+      avisar('Carro habilitado de nuevo.', 'exito');
+      irA('#/carros');
     } catch (error) {
-      aviso(textoFalloAlGuardarElCarro(error, 'habilitar el carro'), 'error');
+      avisar(textoFalloAlGuardarElCarro(error, 'habilitar el carro'), 'error');
       console.error(error);
     } finally {
       el('frm-habilitar').disabled = false;
@@ -482,10 +503,10 @@ async function dibujarFormulario(contenedor, carroId, flota, contratos, hoy, fal
     boton.disabled = true;
     try {
       await borrarElCarro(carro.id);
-      aviso(`Carro ${carro.codigo || carro.placas || ''} borrado.`.replace('  ', ' '), 'exito');
-      location.hash = '#/carros';
+      avisar(`Carro ${carro.codigo || carro.placas || ''} borrado.`.replace('  ', ' '), 'exito');
+      irA('#/carros');
     } catch (error) {
-      aviso(textoFalloAlGuardarElCarro(error, 'borrar el carro'), 'error');
+      avisar(textoFalloAlGuardarElCarro(error, 'borrar el carro'), 'error');
       console.error(error);
     } finally {
       boton.disabled = false;
