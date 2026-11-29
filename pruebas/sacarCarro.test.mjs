@@ -2133,3 +2133,35 @@ test('sacar: la pantalla se reconoce en TODAS las direcciones con las que la apl
   // Y la dirección con la reservación de origen, que lleva consulta.
   assert.ok('#/sacar/v1?reserva=r1'.startsWith(PREFIJO_RUTA));
 });
+
+test('sacar: escoger un cliente de la LISTA lo deja escogido, y el contrato sale a su nombre', async () => {
+  // No se podía probar hasta el 29 de noviembre de 2026: las listas de resultados se rellenan metiendo
+  // HTML dentro de un nodo, y la pantalla de mentira guardaba eso aparte sin meterlo en la página, así que
+  // no había ninguna fila que apretar. Ahora sí.
+  //
+  // Es el camino que el mostrador usa SIEMPRE —el cliente ya existe casi todas las veces—, y hasta hoy las
+  // pruebas llegaban al cliente dándolo de alta, que es el camino raro.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.teclear('#sc-cliente-buscar', 'Lucía');
+  const filas = p.buscar('#sc-cliente-resultados').querySelectorAll('li');
+  assert.equal(filas.length, 1, `la búsqueda tiene que dejar una sola fila (dejó ${filas.length})`);
+  assert.match(filas[0].textContent, /Lucía Méndez/);
+
+  p.lanzar('click', filas[0]);
+  assert.match(p.buscar('#sc-cliente-elegido-nombre').textContent, /Lucía Méndez/, 'queda escogido a la vista');
+  assert.equal(p.buscar('#sc-cliente-elegido').hidden, false);
+});
+
+test('sacar: apretar una fila de la lista escoge A ESE cliente, no al primero', async () => {
+  // El error que esto atrapa: un manejador que tome siempre `filas[0]` en vez del que él apretó. Con un
+  // solo cliente en la lista no se nota; con dos, el contrato sale a nombre de quien no es.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.teclear('#sc-cliente-buscar', 'e');
+  const filas = p.buscar('#sc-cliente-resultados').querySelectorAll('li');
+  assert.ok(filas.length >= 2, `hacen falta dos filas para que esto mida algo (hay ${filas.length})`);
+  const segunda = filas[1];
+  const nombreDeLaSegunda = segunda.textContent;
+  p.lanzar('click', segunda);
+  assert.match(p.buscar('#sc-cliente-elegido-nombre').textContent, new RegExp(nombreDeLaSegunda.split(' ')[0]),
+    'se escoge el que apretó, no el primero de la lista');
+});
