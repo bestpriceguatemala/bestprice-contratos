@@ -116,8 +116,24 @@ export function pantallaDeMentira() {
    */
   const escribirHtml = (valor) => { html = String(valor); campos = new Map(); };
 
-  /** Las etiquetas del HTML de ahora. Se vuelve a leer en cada búsqueda: la pantalla se redibuja sola. */
-  const etiquetas = () => etiquetasDe(html);
+  /**
+   * Las etiquetas del HTML de ahora. Se recuerdan mientras el HTML no cambie.
+   *
+   * Sin recordarlas, cada búsqueda volvía a leer el HTML entero, y desde que escribir dentro de una caja
+   * se mete en la página (29 de noviembre de 2026) eso pasó a ocurrir muchas veces por dibujo: la suite
+   * entera se fue de 10 a 66 segundos, y el arnés de mutaciones empezó a dar «tiempo agotado» por un
+   * límite que antes sobraba. La llave es el HTML mismo, así que no puede quedar vieja: si cambió una
+   * letra, se vuelve a leer.
+   */
+  let etiquetasDe_html = null;
+  let etiquetasDe_cache = null;
+  const etiquetas = () => {
+    if (etiquetasDe_html !== html) {
+      etiquetasDe_html = html;
+      etiquetasDe_cache = etiquetasDe(html);
+    }
+    return etiquetasDe_cache;
+  };
 
   /** Lo que hay escrito entre la etiqueta y su cierre, sin otras etiquetas de adentro. */
   /**

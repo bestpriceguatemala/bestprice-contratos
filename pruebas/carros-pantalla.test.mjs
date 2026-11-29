@@ -32,6 +32,8 @@ async function fichaDelCarro({
   borrarElCarro,
   guardarElCarro,
   leerLasReservas,
+  marcarFuera,
+  habilitarElCarro,
 } = {}) {
   const p = pantallaDeMentira();
   const borrados = [];
@@ -40,6 +42,10 @@ async function fichaDelCarro({
   const direcciones = [];
   let tardio = null;
   let idsAcunados = 0;
+  // Lo que contesta el diálogo del motivo. Una prueba lo cambia antes de apretar.
+  let motivo = 'Taller';
+  const marcadosFuera = [];
+  const habilitados = [];
 
   await dibujarFormulario(p.contenedor, carroId, flota, contratos, HOY, false, {
     falloContratos,
@@ -47,22 +53,25 @@ async function fichaDelCarro({
     doc: p.documento,
     avisar: (texto, tipo) => dichos.push({ texto, tipo }),
     irA: (ruta) => direcciones.push(ruta),
-    preguntarElMotivo: () => 'Taller',
+    preguntarElMotivo: () => motivo,
     leerLasReservas: leerLasReservas ?? (async () => reservas),
     borrarElCarro: borrarElCarro ?? (async (id) => { borrados.push(id); }),
     guardarElCarro: guardarElCarro ?? (async (v, extra) => { guardados.push({ v, extra }); return { ...v, codigo: v.codigo || 9 }; }),
     acunarIdDeCarro: async () => `v-nuevo-${++idsAcunados}`,
-    marcarFuera: async () => {},
-    habilitarElCarro: async () => {},
+    marcarFuera: marcarFuera ?? (async (id, m) => { marcadosFuera.push({ id, motivo: m }); }),
+    habilitarElCarro: habilitarElCarro ?? (async (id) => { habilitados.push(id); }),
   });
 
   return {
     ...p,
     borrados,
     guardados,
+    marcadosFuera,
+    habilitados,
     dichos,
     direcciones,
     /** Lo que la nube trae DESPUÉS de haber dibujado con la copia local. */
+    preguntaElMotivoDevolviendo: (loQueContesta) => { motivo = loQueContesta; },
     laNubeContesta: (nuevos) => tardio?.({ flota, contratos: [], falloFlota: false, falloContratos: false, ...nuevos }),
   };
 }
@@ -197,4 +206,107 @@ test('ficha: un reintento tras un tiempo vencido NO deja dos carros', async () =
   await esperar();
   assert.equal(guardados.length, 2, 'se intentó dos veces');
   assert.equal(guardados[0].id, guardados[1].id, 'y las dos con el MISMO id: un carro, no dos');
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Los botones del taller y el guardado: lo que la medición del 29 de noviembre de 2026 dejó al aire
+// ---------------------------------------------------------------------------------------------------
+// De los 106 errores que nadie notaba en el cableado de esta ficha, 39 estaban en «Guardar carro» y 27 en
+// los dos botones del taller. Los aparatos estaban inyectados desde esta mañana y nadie los había
+// apretado.
+
+test('ficha: «Marcar fuera de servicio» PIDE el motivo y lo manda con el carro', async () => {
+  const marcados = [];
+  const p = await fichaDelCarro({ marcarFuera: async (id, motivo) => { marcados.push({ id, motivo }); } });
+  p.clic('#frm-fuera');
+  await esperar();
+  assert.deepEqual(marcados, [{ id: 'v1', motivo: 'Taller' }], 'el carro de la ficha, con el motivo escrito');
+  assert.ok(p.dichos.some((d) => /fuera de servicio/i.test(d.texto) && d.tipo === 'exito'));
+  assert.deepEqual(p.direcciones, ['#/carros'], 'y vuelve a la lista');
+});
+
+test('ficha: un motivo VACÍO no manda nada: el motivo es obligatorio', async () => {
+  // Sin motivo, la etiqueta del taller en la lista de la flota no dice nada y nadie sabe por qué el carro
+  // no puede salir.
+  const marcados = [];
+  const p = await fichaDelCarro({ marcarFuera: async (...a) => { marcados.push(a); } });
+  p.preguntaElMotivoDevolviendo('   ');
+  p.clic('#frm-fuera');
+  await esperar();
+  assert.deepEqual(marcados, [], 'no se marcó nada');
+  assert.ok(p.dichos.some((d) => d.tipo === 'error'), 'y se le dice que falta el motivo');
+  assert.deepEqual(p.direcciones, [], 'ni se sale de la ficha');
+});
+
+test('ficha: si CANCELA la pregunta del motivo, no pasa nada en absoluto', async () => {
+  // Cancelar el diálogo da `null`, que no es lo mismo que escribir vacío: ahí ni siquiera hay que
+  // regañarlo, porque se arrepintió.
+  const marcados = [];
+  const p = await fichaDelCarro({ marcarFuera: async (...a) => { marcados.push(a); } });
+  p.preguntaElMotivoDevolviendo(null);
+  p.clic('#frm-fuera');
+  await esperar();
+  assert.deepEqual(marcados, [], 'no se marcó nada');
+  assert.deepEqual(p.dichos, [], 'y no se le dice nada: se arrepintió, no se equivocó');
+});
+
+test('ficha: si marcar fuera de servicio FALLA, no se canta el éxito ni se sale', async () => {
+  const p = await fichaDelCarro({ marcarFuera: async () => { throw new Error('sin internet'); } });
+  p.clic('#frm-fuera');
+  await esperar();
+  assert.ok(p.dichos.some((d) => d.tipo === 'error'));
+  assert.ok(!p.dichos.some((d) => d.tipo === 'exito'));
+  assert.deepEqual(p.direcciones, []);
+});
+
+test('ficha: un carro EN EL TALLER ofrece habilitarlo, no mandarlo al taller otra vez', async () => {
+  const enTaller = { ...CARRO, fueraDeServicio: true, motivoFueraDeServicio: 'Golpe en el guardafango' };
+  const p = await fichaDelCarro({ flota: [enTaller, OTRO] });
+  assert.equal(p.buscar('#frm-habilitar').style.display, 'inline-block', 'se ofrece habilitarlo');
+  assert.notEqual(p.buscar('#frm-fuera').style.display, 'inline-block', 'y no mandarlo al taller otra vez');
+  assert.equal(p.buscar('#frm-motivo-display').value, 'Golpe en el guardafango', 'y se ve por qué está ahí');
+});
+
+test('ficha: «Volver a habilitar» habilita ESE carro y vuelve a la lista', async () => {
+  const habilitados = [];
+  const enTaller = { ...CARRO, fueraDeServicio: true, motivoFueraDeServicio: 'Taller' };
+  const p = await fichaDelCarro({ flota: [enTaller, OTRO], habilitarElCarro: async (id) => { habilitados.push(id); } });
+  p.clic('#frm-habilitar');
+  await esperar();
+  assert.deepEqual(habilitados, ['v1']);
+  assert.ok(p.dichos.some((d) => /habilitado/i.test(d.texto) && d.tipo === 'exito'));
+  assert.deepEqual(p.direcciones, ['#/carros']);
+});
+
+test('ficha: guardar SIN placas no guarda nada y lo dice', async () => {
+  // Las placas son lo único obligatorio: son con lo que se reconoce el carro en el contrato impreso.
+  const p = await fichaDelCarro({ carroId: 'nuevo' });
+  p.lanzar('submit', '#frm-carro');
+  await esperar();
+  assert.deepEqual(p.guardados, [], 'no se guardó');
+  assert.ok(p.dichos.some((d) => /placas son obligatorias/i.test(d.texto) && d.tipo === 'error'));
+});
+
+test('ficha: el aviso de guardado dice el CÓDIGO que quedó, no el que se mandó', async () => {
+  // El código de un carro nuevo lo asigna el escritor, no la pantalla: el aviso tiene que leerlo de lo que
+  // DEVOLVIÓ el guardado. Con el del objeto mandado, el primer carro decía «Carro undefined guardado».
+  const p = await fichaDelCarro({ carroId: 'nuevo', guardarElCarro: async (v) => ({ ...v, codigo: 'B-99' }) });
+  p.buscar('#frm-placas').value = 'P-555EEE';
+  p.lanzar('submit', '#frm-carro');
+  await esperar();
+  assert.ok(p.dichos.some((d) => /Carro B-99 guardado/.test(d.texto)), `el aviso dijo: ${JSON.stringify(p.dichos)}`);
+});
+
+test('ficha: si el guardado FALLA, no se sale de la ficha', async () => {
+  const p = await fichaDelCarro({ guardarElCarro: async () => { throw new Error('sin internet'); } });
+  p.lanzar('submit', '#frm-carro');
+  await esperar();
+  assert.ok(p.dichos.some((d) => d.tipo === 'error'));
+  assert.deepEqual(p.direcciones, [], 'se queda, para que pueda intentar otra vez');
+});
+
+test('ficha: un carro que NO está en la flota se dice, y no se dibuja el formulario', async () => {
+  const p = await fichaDelCarro({ carroId: 'v-que-no-existe' });
+  assert.equal(p.hay('#frm-carro'), false, 'no hay formulario que llenar');
+  assert.match(p.html(), /No se encontró este carro/);
 });
