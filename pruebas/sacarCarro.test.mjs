@@ -1895,6 +1895,9 @@ async function pantallaDeSacar({
   acunarNumeroDeContrato,
   guardarElCliente,
   guardarElDueno,
+  // Con esto, la lectura de ajustes NO contesta hasta que la prueba la suelte: así se puede teclear
+  // ANTES de que llegue, que es la carrera que el mecanismo de «ya lo tocó a mano» existe para ganar.
+  ajustesQueTardan = false,
 } = {}) {
   const p = pantallaDeMentira();
   const guardados = [];
@@ -1911,8 +1914,10 @@ async function pantallaDeSacar({
   // «Nuevo contrato» da «#/sacar» a secas. Esa barra de más tapó un fallo real durante dos días.
   // (27 de noviembre de 2026.)
   let rutaActual = ruta ? `#/sacar/${ruta}` : '#/sacar';
+  let soltarAjustes = () => {};
+  const ajustesRetenidos = new Promise((ok) => { soltarAjustes = () => ok({ porcentajeTarjeta: 9 }); });
 
-  await pintarSacarCarro(p.contenedor, ruta, {
+  const dibujando = pintarSacarCarro(p.contenedor, ruta, {
     doc: p.documento,
     rutaDeAhora: () => rutaActual,
     ahora: () => HOY_DE_LA_PANTALLA,
@@ -1920,7 +1925,7 @@ async function pantallaDeSacar({
     traerFlota: async (alLlegar) => { const r = LECTURA_OK(flota); alLlegar(r); return r; },
     traerContratos: async (alLlegar) => { const r = LECTURA_OK(contratos); alLlegar(r); return r; },
     traerReservas: async (alLlegar) => { const r = LECTURA_OK(reservas); alLlegar(r); return r; },
-    traerAjustes: async () => ({ porcentajeTarjeta: 12 }),
+    traerAjustes: () => (ajustesQueTardan ? ajustesRetenidos : Promise.resolve({ porcentajeTarjeta: 9 })),
     traerEmpleados: async () => LECTURA_OK(empleados),
     listaClientes: listaDeMentira(clientes),
     listaDuenos: listaDeMentira(duenos),
@@ -1937,8 +1942,12 @@ async function pantallaDeSacar({
     irAlImprimir: (args) => impresiones.push(args),
   });
 
+  if (!ajustesQueTardan) await dibujando;
+
   return {
     ...p,
+    /** Suelta la lectura de ajustes que estaba retenida, y espera a que la pantalla termine. */
+    async lleganLosAjustes() { soltarAjustes(); await dibujando; },
     /**
      * Lo que la pantalla escribió DENTRO de una caja después de dibujar. Hace falta porque esta pantalla
      * no se redibuja entera: se dibuja una vez y después rellena cajas sueltas (`sc-carro-info`,
@@ -2419,4 +2428,86 @@ test('sacar: los avisos son DEL CARRO escogido, no de cualquiera de la flota', a
   const p = await listaParaGuardar({ ruta: 'v1', flota: [CARRO_PROPIO, otroEnTaller] });
   assert.doesNotMatch(avisosVisibles(p), /fuera de servicio/i,
     `el del taller es el otro carro: no es asunto de esta salida (dice: ${avisosVisibles(p).slice(0, 200)})`);
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Los oyentes de la pantalla: qué campo prende y apaga qué
+// ---------------------------------------------------------------------------------------------------
+// La zona con más errores que nadie notaba (127 de 441, medido el 3 de diciembre de 2026). Son los
+// renglones que deciden qué pasa cuando él escribe o marca algo: normalizar la hora al salir, abrir y
+// cerrar bloques, y recordar que un campo ya lo tocó a mano. Nada de esto se podía probar antes de que la
+// pantalla recibiera sus aparatos.
+
+test('sacar: la hora se normaliza AL SALIR del campo, no mientras escribe', async () => {
+  // Corregirle el texto tecla por tecla le movería el cursor bajo los dedos.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.teclear('#sc-hora-salida', '1345');
+  assert.equal(p.buscar('#sc-hora-salida').value, '1345', 'mientras escribe no se le toca');
+  p.lanzar('change', '#sc-hora-salida');
+  assert.equal(p.buscar('#sc-hora-salida').value, '13:45', 'al salir ya queda como hora');
+});
+
+test('sacar: una hora que no es hora se BORRA en vez de dejarse a medias', async () => {
+  // «9:» en el contrato impreso sería una hora falsa.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.teclear('#sc-hora-salida', '9:');
+  p.lanzar('change', '#sc-hora-salida');
+  assert.equal(p.buscar('#sc-hora-salida').value, '', 'se borra: mejor vacío que falso');
+});
+
+test('sacar: el vencimiento de la tarjeta se arregla al salir, y lo que NO es fecha se le deja con aviso', async () => {
+  // Decisión suya del 23 de noviembre de 2026: borrárselo le escondería el error. Lo que importa ya está
+  // a salvo, porque al guardar se lee otra vez y eso no llega al contrato.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.teclear('#sc-t1-vencimiento', '0430');
+  p.lanzar('change', '#sc-t1-vencimiento');
+  assert.equal(p.buscar('#sc-t1-vencimiento').value, '04/30', 'lo que sí es fecha se arregla');
+
+  p.teclear('#sc-t1-vencimiento', 'cualquier cosa');
+  p.lanzar('change', '#sc-t1-vencimiento');
+  assert.equal(p.buscar('#sc-t1-vencimiento').value, 'cualquier cosa', 'lo que no, se le deja tal cual');
+  assert.equal(p.buscar('#sc-t1-vencimiento-aviso').hidden, false, 'con su aviso debajo');
+});
+
+test('sacar: el porcentaje de tarjeta solo se ofrece si se paga con TARJETA', async () => {
+  // Que no se confunda con un campo obligatorio cuando se paga en efectivo.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  assert.equal(p.buscar('#sc-pago-porcentaje-campo').hidden, true, 'con efectivo no se ofrece');
+  p.lanzar('change', '#sc-pago-forma', { value: 'tarjeta' });
+  assert.equal(p.buscar('#sc-pago-porcentaje-campo').hidden, false, 'con tarjeta sí');
+  p.lanzar('change', '#sc-pago-forma', { value: 'efectivo' });
+  assert.equal(p.buscar('#sc-pago-porcentaje-campo').hidden, true, 'y volver a efectivo lo esconde');
+});
+
+test('sacar: «Más datos» del cliente nuevo se abre y se cierra con su casilla', async () => {
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.clic('#sc-cliente-nuevo');
+  assert.equal(p.buscar('#sc-nc-mas-datos-campos').hidden, true, 'al abrir el alta están cerrados');
+  p.marcar('#sc-nc-mas-datos');
+  assert.equal(p.buscar('#sc-nc-mas-datos-campos').hidden, false);
+  p.marcar('#sc-nc-mas-datos', false);
+  assert.equal(p.buscar('#sc-nc-mas-datos-campos').hidden, true, 'y se vuelven a cerrar');
+});
+
+test('sacar: el % de tarjeta que él escribió NO se lo pisa una lectura de ajustes que llega tarde', async () => {
+  // La carrera de verdad, y por eso esta prueba retiene la lectura: el campo arranca con un valor por si
+  // la nube tarda, y se actualiza al real EN CUANTO LLEGA. Si para entonces él ya escribió el suyo —porque
+  // acordó otro recargo con el cliente—, pisárselo le hace cobrar algo distinto de lo que acordó.
+  //
+  // La primera versión de esta prueba tecleaba DESPUÉS de que la pantalla terminara, cuando ese renglón ya
+  // había corrido: pasaba sin medir nada. Se vio midiéndola (el mutante sobrevivía).
+  const p = await pantallaDeSacar({ ruta: 'v1', ajustesQueTardan: true });
+  p.teclear('#sc-pago-porcentaje', '7');
+  await p.lleganLosAjustes();
+  assert.equal(p.buscar('#sc-pago-porcentaje').value, '7', 'lo que él escribió se queda');
+});
+
+test('sacar: si NO lo tocó, el % de tarjeta sí se actualiza con lo que trae la nube', async () => {
+  // La otra cara: sin esto, el mecanismo podría dejar el campo congelado en el valor de arranque para
+  // siempre, y él cobraría el recargo viejo.
+  const p = await pantallaDeSacar({ ruta: 'v1', ajustesQueTardan: true });
+  await p.lleganLosAjustes();
+  // El 9 es a propósito distinto del valor con el que el campo arranca: con el mismo número, la prueba no
+  // podría distinguir «se actualizó» de «nunca se tocó», y pasaría sin medir nada (comprobado: así era).
+  assert.equal(String(p.buscar('#sc-pago-porcentaje').value), '9', 'el de la nube');
 });

@@ -1060,10 +1060,13 @@ export function vencimientoParaElCampo(escrito) {
 }
 
 /** Aplica `vencimientoParaElCampo` a la casilla y enseña u oculta su aviso ámbar. */
-function arreglarVencimiento(campo) {
+function arreglarVencimiento(campo, doc = typeof document === 'undefined' ? null : document) {
   const { valor, aviso: texto } = vencimientoParaElCampo(campo.value);
   campo.value = valor;
-  const caja = document.getElementById(`${campo.id}-aviso`);
+  // El documento se recibe: esta función buscaba su caja de aviso en el `document` GLOBAL, así que era lo
+  // único del vencimiento que no se podía apretar en una prueba — y es la mitad visible de la regla (lo
+  // que no es fecha se le deja escrito, con el aviso debajo). (3 de diciembre de 2026.)
+  const caja = doc?.getElementById(`${campo.id}-aviso`);
   if (!caja) return;
   caja.innerHTML = texto ? htmlAvisoRepetido({ titulo: texto }) : '';
   caja.hidden = !texto;
@@ -2193,7 +2196,7 @@ export async function pintarSacarCarro(contenedor, parametroRuta, {
     // escondería el error, y lo que importa ya está a salvo: al guardar se lee otra vez y eso no se guarda,
     // así que al contrato no llega una fecha falsa. (Decisión del dueño del 23 de noviembre de 2026.)
     if (ev.target.id === 'sc-t1-vencimiento' || ev.target.id === 'sc-t2-vencimiento') {
-      arreglarVencimiento(ev.target);
+      arreglarVencimiento(ev.target, doc);
     }
     if (ev.target.id === 'sc-ajeno') {
       refrescarCarro();
