@@ -2566,3 +2566,73 @@ test('sacar: una reservación que YA NO está pendiente no llena el formulario, 
   assert.notEqual(String(p.buscar('#sc-precio-dia').value), '700', 'no llenó el precio');
   assert.ok(p.dichos.some((d) => /ya no está pendiente/i.test(d.texto)), `se le dice: ${JSON.stringify(p.dichos)}`);
 });
+
+// ---------------------------------------------------------------------------------------------------
+// El dueño del carro ajeno: a quién se le va a pagar el subarriendo
+// ---------------------------------------------------------------------------------------------------
+// 49 errores que nadie notaba. El dueño que se escoge aquí es a quien la pantalla de dinero le va a
+// pagar: si no queda bien puesto en el contrato, lo que se le debe cae en una cuenta sin nombre. Ya pasó
+// una vez por otro camino (el relleno de los subarrendados usados tiraba el dueño). (3 de diciembre.)
+
+test('sacar: dar de alta un dueño ahí mismo lo deja ESCOGIDO, sin volver a buscarlo', async () => {
+  const p = await pantallaDeSacar({ ruta: '' });
+  p.marcar('#sc-ajeno');
+  p.clic('#sc-dueno-nuevo');
+  p.buscar('#sc-nd-nombre').value = 'Don Beto';
+  p.buscar('#sc-nd-telefono').value = '5555-1234';
+  p.clic('#sc-dueno-guardar');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.equal(p.duenosGuardados.length, 1, `se guardó el dueño (dichos: ${JSON.stringify(p.dichos)})`);
+  assert.match(String(p.buscar('#sc-dueno-elegido-nombre').textContent), /Don Beto/, 'y queda escogido');
+  assert.equal(p.buscar('#sc-dueno-elegido').hidden, false);
+});
+
+test('sacar: el alta del dueño se VACÍA al terminar, para no darlo de alta dos veces', async () => {
+  // A diferencia del alta de cliente: si los campos se quedaran escritos, un clic más daría de alta a la
+  // misma persona otra vez, y el subarriendo se partiría entre dos fichas del mismo dueño.
+  const p = await pantallaDeSacar({ ruta: '' });
+  p.marcar('#sc-ajeno');
+  p.clic('#sc-dueno-nuevo');
+  p.buscar('#sc-nd-nombre').value = 'Don Beto';
+  p.clic('#sc-dueno-guardar');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.equal(p.buscar('#sc-nd-nombre').value, '', 'el nombre se vacía');
+});
+
+test('sacar: un dueño SIN nombre no se da de alta, y se dice qué falta', async () => {
+  const p = await pantallaDeSacar({ ruta: '' });
+  p.marcar('#sc-ajeno');
+  p.clic('#sc-dueno-nuevo');
+  p.clic('#sc-dueno-guardar');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.deepEqual(p.duenosGuardados, [], 'no se guardó');
+  assert.ok(p.dichos.some((d) => /Falta completar/i.test(d.texto)), `se le dice: ${JSON.stringify(p.dichos)}`);
+});
+
+test('sacar: el dueño escogido llega AL CONTRATO del carro ajeno', async () => {
+  // Es el cable que decide a quién se le paga el subarriendo.
+  const p = await listaParaGuardar({ ruta: '' });
+  p.marcar('#sc-ajeno');
+  p.clic('#sc-dueno-nuevo');
+  p.buscar('#sc-nd-nombre').value = 'Don Beto';
+  p.clic('#sc-dueno-guardar');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  p.buscar('#sc-ajeno-placas').value = 'P-555EEE';
+  p.lanzar('submit', '#sc-form');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.equal(p.guardados.length, 1, `se guardó el contrato (dichos: ${JSON.stringify(p.dichos)})`);
+  const c = p.guardados[0].contrato;
+  assert.ok(c.duenoId, `el contrato tiene que llevar el id del dueño (lleva ${JSON.stringify(c.duenoId)})`);
+  assert.match(String(c.carroAjeno?.dueno), /Don Beto/, 'y su nombre como se vio ese día');
+});
+
+test('sacar: si el alta del dueño FALLA, no se da por escogido a nadie', async () => {
+  const p = await pantallaDeSacar({ ruta: '', guardarElDueno: async () => { throw new Error('sin internet'); } });
+  p.marcar('#sc-ajeno');
+  p.clic('#sc-dueno-nuevo');
+  p.buscar('#sc-nd-nombre').value = 'Don Beto';
+  p.clic('#sc-dueno-guardar');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.equal(p.buscar('#sc-dueno-elegido').hidden, true, 'no queda escogido alguien que no se guardó');
+  assert.ok(p.dichos.some((d) => d.tipo === 'error'));
+});
