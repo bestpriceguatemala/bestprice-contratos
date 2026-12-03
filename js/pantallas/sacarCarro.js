@@ -1715,7 +1715,10 @@ export async function pintarSacarCarro(contenedor, parametroRuta, {
       reservas,
       contratosAbiertos,
       historial,
-      hoy: hoyISO(),
+      // El reloj de la pantalla, no `hoyISO()` suelto. En producción dan lo mismo, pero con esta línea
+      // suelta los avisos podían calcular con una fecha distinta de la que usa el resto de la pantalla —y
+      // los avisos son los que lo detienen antes de entregar un carro—. (3 de diciembre de 2026.)
+      hoy: ahora(),
     }));
     // avisosDeSalida arma una lista nueva en cada llamada, así que agregarle aquí no toca nada ajeno.
     const delAnticipo = avisoAnticipoDeMas(totalSalida, reservaOrigen);

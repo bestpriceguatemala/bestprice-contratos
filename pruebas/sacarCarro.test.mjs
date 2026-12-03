@@ -2384,3 +2384,39 @@ test('sacar: sin empleado no se guarda nada: el papel tiene que decir quién lo 
   assert.deepEqual(p.guardados, [], 'no se guardó');
   assert.ok(p.dichos.some((d) => /quién lo rentó/i.test(d.texto)), `se le dice qué falta: ${JSON.stringify(p.dichos)}`);
 });
+
+// ---------------------------------------------------------------------------------------------------
+// Los avisos de salida: lo que lo detiene ANTES de entregar el carro
+// ---------------------------------------------------------------------------------------------------
+// Las reglas de cada aviso están medidas en `nucleo/avisos.js`. Lo que no estaba medido es el cable: que
+// la pantalla le pase a esas reglas las listas de verdad —el carro escogido, el cliente escogido, los
+// contratos abiertos, las reservaciones— y que lo que contesten salga EN LA PANTALLA. Un aviso que la
+// regla da y la pantalla no dibuja es como si no existiera. (3 de diciembre de 2026.)
+
+const avisosVisibles = (p) => String(p.buscar('#sc-avisos').innerHTML);
+
+test('sacar: que el carro esté EN EL TALLER se avisa en la pantalla, no solo al guardar', async () => {
+  // El aviso más caro de los que da la regla: el carro no puede salir. Enterarse al apretar Guardar, con
+  // el cliente enfrente, es enterarse tarde. Esto mide el cable: que la pantalla le pase a la regla EL
+  // CARRO escogido y que lo que la regla conteste se dibuje.
+  const enTaller = { ...CARRO_PROPIO, fueraDeServicio: true, motivoFueraDeServicio: 'Golpe en el guardafango' };
+  const p = await listaParaGuardar({ ruta: 'v1', flota: [enTaller, OTRO_CARRO] });
+  assert.match(avisosVisibles(p), /fuera de servicio/i,
+    `tiene que avisarlo (dice: ${avisosVisibles(p).slice(0, 200)})`);
+  assert.match(avisosVisibles(p), /Golpe en el guardafango/, 'y con el motivo, para que sepa si es grave');
+});
+
+test('sacar: sin nada raro, la pantalla NO inventa avisos', async () => {
+  // Un aviso de más también cuesta: si la pantalla siempre dice algo, él deja de leerlos.
+  const p = await listaParaGuardar({ ruta: 'v1', contratos: [] });
+  assert.equal(avisosVisibles(p).trim(), '', `no tendría que avisar nada (dice: ${avisosVisibles(p)})`);
+});
+
+test('sacar: los avisos son DEL CARRO escogido, no de cualquiera de la flota', async () => {
+  // El cable que esto atrapa: pasarle a la regla la flota entera o el carro equivocado. El del taller es
+  // el v2; el que se va a entregar es el v1, y por él no hay nada que avisar.
+  const otroEnTaller = { ...OTRO_CARRO, fueraDeServicio: true, motivoFueraDeServicio: 'Golpe en el guardafango' };
+  const p = await listaParaGuardar({ ruta: 'v1', flota: [CARRO_PROPIO, otroEnTaller] });
+  assert.doesNotMatch(avisosVisibles(p), /fuera de servicio/i,
+    `el del taller es el otro carro: no es asunto de esta salida (dice: ${avisosVisibles(p).slice(0, 200)})`);
+});
