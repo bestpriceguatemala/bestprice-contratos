@@ -2511,3 +2511,58 @@ test('sacar: si NO lo tocó, el % de tarjeta sí se actualiza con lo que trae la
   // podría distinguir «se actualizó» de «nunca se tocó», y pasaría sin medir nada (comprobado: así era).
   assert.equal(String(p.buscar('#sc-pago-porcentaje').value), '9', 'el de la nube');
 });
+
+// ---------------------------------------------------------------------------------------------------
+// Entrar desde una RESERVACIÓN: el anticipo que ya pagó no se le cobra dos veces
+// ---------------------------------------------------------------------------------------------------
+// La zona con 141 errores que nadie notaba. Las reglas del anticipo están medidas arriba, una por una;
+// lo que no estaba medido es el cable: que la reservación llene el formulario, y que un anticipo YA
+// PAGADO se descuente de lo que se cobra ahora. Cobrarlo dos veces es cobrarle al cliente dinero que ya
+// dio. (3 de diciembre de 2026.)
+
+const reservaPara = (campos = {}) => construirReserva({}, {
+  id: 'r1', carroId: 'v1', clienteNombre: 'Ana López', fechaSalida: '2026-12-10', dias: 2, precioDia: 700, ...campos,
+});
+
+test('sacar: entrar desde una reservación LLENA el formulario con lo que ella dice', async () => {
+  // Si no llena, el mostrador vuelve a teclear todo y puede teclear otra cosa: el cliente apartó a un
+  // precio y se le cobra otro.
+  const r = reservaPara({ anticipo: 0 });
+  const p = await pantallaDeSacar({ ruta: 'v1?reserva=r1', reservas: [r] });
+  assert.equal(p.buscar('#sc-fecha-salida').value, '2026-12-10', 'la fecha que apartó');
+  assert.equal(String(p.buscar('#sc-dias').value), '2', 'los días');
+  assert.equal(String(p.buscar('#sc-precio-dia').value), '700', 'y el precio que se le dijo');
+});
+
+test('sacar: un anticipo YA PAGADO se enseña y se DESCUENTA de lo que se cobra ahora', async () => {
+  // 2 días × Q700 = Q1,400, menos Q500 ya pagados = Q900 por cobrar. Que se vea el bloque no basta: lo
+  // que importa es que el monto sugerido no se los vuelva a pedir.
+  const r = reservaPara({ anticipo: 500, anticipoPagado: true });
+  const p = await pantallaDeSacar({ ruta: 'v1?reserva=r1', reservas: [r] });
+  assert.equal(p.buscar('#sc-anticipo-pagado-bloque').hidden, false, 'se enseña que ya pagó');
+  assert.match(String(p.buscar('#sc-anticipo-monto').textContent), /Q500\.00/, 'cuánto');
+  assert.equal(String(p.buscar('#sc-pago-monto').value), '900', 'y se le cobra la diferencia, no todo otra vez');
+});
+
+test('sacar: un anticipo PENDIENTE no se descuenta: nunca se pagó', async () => {
+  // La otra cara, y la cara cara: descontar un anticipo que el cliente nunca dio es regalarle ese dinero.
+  const r = reservaPara({ anticipo: 500, anticipoPagado: false });
+  const p = await pantallaDeSacar({ ruta: 'v1?reserva=r1', reservas: [r] });
+  assert.equal(p.buscar('#sc-anticipo-pendiente-bloque').hidden, false, 'se enseña que está pendiente');
+  assert.equal(p.buscar('#sc-anticipo-pagado-bloque').hidden, true, 'y NO como pagado');
+  assert.equal(String(p.buscar('#sc-pago-monto').value), '1400', 'se cobra todo: ese anticipo no se dio');
+});
+
+test('sacar: sin reservación no se enseña ningún bloque de anticipo', async () => {
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  assert.equal(p.buscar('#sc-anticipo-pagado-bloque').hidden, true);
+  assert.equal(p.buscar('#sc-anticipo-pendiente-bloque').hidden, true);
+});
+
+test('sacar: una reservación que YA NO está pendiente no llena el formulario, y se dice', async () => {
+  // Una que ya se entregó o se canceló no puede volver a usarse: saldrían dos contratos de la misma.
+  const entregada = reservaPara({ anticipo: 0, contratoId: 'c-viejo' });
+  const p = await pantallaDeSacar({ ruta: 'v1?reserva=r1', reservas: [entregada] });
+  assert.notEqual(String(p.buscar('#sc-precio-dia').value), '700', 'no llenó el precio');
+  assert.ok(p.dichos.some((d) => /ya no está pendiente/i.test(d.texto)), `se le dice: ${JSON.stringify(p.dichos)}`);
+});
