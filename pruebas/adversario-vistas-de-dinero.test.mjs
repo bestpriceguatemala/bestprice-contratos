@@ -68,7 +68,7 @@ const lectura = (contratos, duenos) => ({
 // Cuando él decida, se les quita el `skip` y se arreglan. (27 de noviembre de 2026.)
 // ===================================================================================================
 
-test('ADVERSARIO: con la lectura de dueños caída NO se puede afirmar que un dueño no está en la lista', { skip: 'Espera una decisión de él: ver la cabecera de este archivo.' }, () => {
+test('ADVERSARIO: con la lectura de dueños caída NO se puede afirmar que un dueño no está en la lista', () => {
   // `sinRegistro: Boolean(g.duenoId && !registro)`. Si la lectura de dueños falló, `registros` queda vacío
   // y TODA cuenta enlazada sale marcada. Su gemela de comisiones lo tiene resuelto desde siempre y dice
   // por qué en su propio comentario: «Solo se afirma si la lista se LEYÓ: con la lectura fallida no se
@@ -88,7 +88,7 @@ test('ADVERSARIO: con la lectura de dueños caída NO se puede afirmar que un du
   }
 });
 
-test('ADVERSARIO: sin la llave «duenos» se marca el problema Y no se avisa de la lectura: lo peor de los dos', { skip: 'Espera una decisión de él: ver la cabecera de este archivo.' }, () => {
+test('ADVERSARIO: sin la llave «duenos» se marca el problema Y no se avisa de la lectura: lo peor de los dos', () => {
   // Es la misma entrada que mide la prueba nueva «armarVista: una lectura SIN la llave de dueños no
   // revienta la pantalla», que solo afirma `ok === true` y pasa de largo por esto: `falloDuenos` sale
   // `false` —así que la barra roja que explicaría todo NO se dibuja— y al mismo tiempo cada cuenta

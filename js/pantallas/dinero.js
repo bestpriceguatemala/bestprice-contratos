@@ -426,6 +426,9 @@ export function armarVista({ contratos, pagos, duenos } = {}) {
   }
 
   const registros = Array.isArray(duenos?.datos) ? duenos.datos.filter((d) => d?.id) : [];
+  // ¿La lista de dueños se pudo leer? Si no, no se sabe quién está en ella, y eso cambia lo que se puede
+  // AFIRMAR más abajo. Igual que en la pantalla de comisiones.
+  const falloDuenos = Boolean(duenos?.fallo) || !Array.isArray(duenos?.datos);
   const registroDe = new Map(registros.map((d) => [d.id, d]));
   const enlazados = new Set();
 
@@ -441,8 +444,15 @@ export function armarVista({ contratos, pagos, duenos } = {}) {
       nombre,
       registro,
       sinEnlazar: g.sinEnlazar,
-      // Enlazado a un dueño que ya no está en la lista (o que no se pudo leer).
-      sinRegistro: Boolean(g.duenoId && !registro),
+      // Enlazado a un dueño que ya no está en la lista. Solo se AFIRMA si la lista se leyó: con la lectura
+      // caída no se sabe, y la etiqueta que se dibuja dice «No está en la lista de dueños» —una afirmación
+      // falsa, al lado de la barra roja que dice que no se pudo leer—. Con el internet malo él lo leía en
+      // TODAS las cuentas, y el riesgo real es que vuelva a dar de alta dueños que ya existen, que es
+      // justo como se parte en dos la cuenta de un dueño.
+      //
+      // Las dos pantallas decían lo contrario y cada una se defendía en su comentario; ahora las dos
+      // hacen lo mismo, que es lo que ya hacía comisiones. (3 de diciembre de 2026.)
+      sinRegistro: Boolean(g.duenoId && !registro && !falloDuenos),
       cuenta: g.cuenta,
       contratos: contratosDeCuenta(g.cuenta),
     };

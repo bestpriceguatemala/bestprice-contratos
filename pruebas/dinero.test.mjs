@@ -540,10 +540,16 @@ test('con la lista de dueños fallida las cuentas SÍ salen (lo que se debe no d
   const vista = armarVista(lecturaOk({ duenos: { datos: [], fallo: true } }));
   assert.equal(vista.ok, true);
   assert.equal(vista.falloDuenos, true);
-  // Sin el registro, el nombre cae al texto del contrato, y se dice que ese dueño no se encontró.
+  // Sin el registro, el nombre cae al texto del contrato.
   const mario = vista.entradas.find((e) => e.duenoId === 'd1');
   assert.equal(mario.nombre, 'Mario López');
-  assert.equal(mario.sinRegistro, true);
+  // Pero NO se afirma que el dueño «no está en la lista»: con la lectura caída no se sabe. La etiqueta que
+  // se dibujaba decía eso tal cual, y con el internet malo salía en TODAS las cuentas, al lado de la barra
+  // roja que dice que no se pudo leer — dos cosas que se contradicen en la misma pantalla. El riesgo real
+  // es que él vuelva a dar de alta dueños que ya existen, que es como se parte en dos la cuenta de un
+  // dueño. La barra roja (`falloDuenos`, abajo) es la que avisa, y para eso está.
+  // Cambiado el 3 de diciembre de 2026; su gemela de comisiones ya lo hacía así.
+  assert.equal(mario.sinRegistro, false);
   assert.equal(mario.cuenta.totalPorPagar, 3000);
   const html = htmlLista(vista);
   assert.ok(html.includes(MENSAJE_FALLO_DUENOS) && html.includes('Q3,000.00'));
