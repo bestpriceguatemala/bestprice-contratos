@@ -2165,3 +2165,107 @@ test('sacar: apretar una fila de la lista escoge A ESE cliente, no al primero', 
   assert.match(p.buscar('#sc-cliente-elegido-nombre').textContent, new RegExp(nombreDeLaSegunda.split(' ')[0]),
     'se escoge el que apretó, no el primero de la lista');
 });
+
+// ---------------------------------------------------------------------------------------------------
+// El dinero a la vista: lo que él lee antes de que el cliente firme
+// ---------------------------------------------------------------------------------------------------
+// Toda la disciplina de dinero de este sistema es que él NUNCA tenga que sacar una cuenta de cabeza. Esas
+// cuentas están medidas por separado desde hace tiempo; lo que no estaba medido es el CABLE: que lo que
+// se teclea llegue a la cuenta, y que la cuenta llegue a la caja donde él la lee. Un cable cruzado aquí
+// enseña un total que no es, con el cliente enfrente. (3 de diciembre de 2026.)
+
+/** Llena la renta mínima y devuelve lo que se ve en la columna de la derecha. */
+function loQueSeVe(p) {
+  return {
+    total: p.buscar('#sc-total').textContent,
+    garantia: p.buscar('#sc-garantia').textContent,
+    recargo: p.buscar('#sc-recargo-tarjeta').textContent,
+    devolucion: p.buscar('#sc-devolucion-prevista').textContent,
+    lineas: String(p.buscar('#sc-lineas').innerHTML),
+  };
+}
+
+test('sacar: los días y el precio llegan al TOTAL que él lee', async () => {
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.buscar('#sc-dias').value = '3';
+  p.teclear('#sc-precio-dia', '350');
+  assert.match(loQueSeVe(p).total, /Q1,050\.00/, '3 × 350');
+  p.buscar('#sc-dias').value = '4';
+  p.teclear('#sc-dias', '4');
+  assert.match(loQueSeVe(p).total, /Q1,400\.00/, 'y cambiar los días cambia el total');
+});
+
+test('sacar: la renta sale como una LÍNEA de cobro, no solo como un número suelto', async () => {
+  // El papel que firma el cliente lleva el detalle, no solo el total: si la línea no se arma, él no ve
+  // desglosado lo que está cobrando.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.buscar('#sc-dias').value = '2';
+  p.teclear('#sc-precio-dia', '400');
+  const { lineas } = loQueSeVe(p);
+  assert.doesNotMatch(lineas, /Todavía no hay nada que cobrar/, 'ya hay algo que cobrar');
+  assert.match(lineas, /Q800\.00/, 'con su monto');
+});
+
+test('sacar: los días y la fecha de salida mandan la DEVOLUCIÓN PREVISTA', async () => {
+  // Es la fecha que el cliente lee y por la que se le cobra atraso. Si no se recalcula al cambiar los
+  // días, el contrato sale con una fecha de otra renta.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.lanzar('change', '#sc-fecha-salida', { value: '2026-12-10' });
+  p.buscar('#sc-dias').value = '3';
+  p.teclear('#sc-dias', '3');
+  const antes = loQueSeVe(p).devolucion;
+  assert.notEqual(antes, '—', `tiene que haber una fecha (hay: ${antes})`);
+  p.teclear('#sc-dias', '10');
+  assert.notEqual(loQueSeVe(p).devolucion, antes, 'cambiar los días cambia la devolución prevista');
+});
+
+test('sacar: un seguro de los que SÍ se cobran se suma al total y sale en su línea', async () => {
+  // Ojo con cuáles: «Seguro (por día)» y «Seguro de terceros» están marcados como INFORMATIVOS en el
+  // formulario —se imprimen en el contrato pero no se cobran—, y los de menores, PAI y deducible bajo sí
+  // entran en la cuenta («Seguros extra»). Esta prueba lo descubrió fallando con el informativo, que es
+  // justo la confusión que podría tener cualquiera leyendo la pantalla.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.buscar('#sc-dias').value = '2';
+  p.teclear('#sc-precio-dia', '300');
+  const sinExtra = loQueSeVe(p).total;
+  p.teclear('#sc-seguro-menores-dia', '50');
+  const conExtra = loQueSeVe(p).total;
+  assert.notEqual(conExtra, sinExtra, `el seguro de menores tiene que mover el total (antes ${sinExtra}, después ${conExtra})`);
+  assert.match(loQueSeVe(p).lineas, /Seguros extra/, 'y sale en su propia línea del detalle');
+});
+
+test('sacar: los seguros INFORMATIVOS no se cobran, por mucho que se escriban', async () => {
+  // Si algún día empezaran a cobrarse sin que nadie lo decida, el cliente pagaría de más y el papel
+  // seguiría diciendo «informativo».
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.buscar('#sc-dias').value = '2';
+  p.teclear('#sc-precio-dia', '300');
+  const antes = loQueSeVe(p).total;
+  p.teclear('#sc-seguro-dia', '80');
+  p.teclear('#sc-seguro-terceros-dia', '90');
+  assert.equal(loQueSeVe(p).total, antes, 'el total no se mueve: son informativos');
+});
+
+test('sacar: pagando con TARJETA, el recargo se enseña APARTE del monto, no escondido en el total', async () => {
+  // La regla, que salió de un error que costó Q4,800: él cobra mirando la terminal, que muestra el monto
+  // SIN recargo. Si el recargo se escondiera dentro del total, lo cobraría dos veces.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.buscar('#sc-dias').value = '1';
+  p.teclear('#sc-precio-dia', '1000');
+  p.lanzar('change', '#sc-pago-forma', { value: 'tarjeta' });
+  p.teclear('#sc-pago-monto', '1000');
+  const visto = loQueSeVe(p);
+  assert.doesNotMatch(visto.recargo, /^Q0\.00$/, `con tarjeta tiene que haber recargo a la vista (dice ${visto.recargo})`);
+  assert.notEqual(visto.total, visto.recargo, 'y el total no es el recargo');
+});
+
+test('sacar: lo que se TECLEA en el monto manda sobre lo que el sistema sugería', async () => {
+  // El monto sigue al total mientras él no lo toque; en cuanto lo toca, es suyo. Si el sistema lo
+  // reescribiera después, él cobraría algo distinto de lo que escribió.
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.buscar('#sc-dias').value = '2';
+  p.teclear('#sc-precio-dia', '500');
+  p.teclear('#sc-pago-monto', '300');
+  p.teclear('#sc-dias', '3');
+  assert.equal(p.buscar('#sc-pago-monto').value, '300', 'lo que él escribió no se lo pisa nadie');
+});
