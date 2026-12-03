@@ -105,7 +105,7 @@ test('ADVERSARIO: sin la llave «duenos» se marca el problema Y no se avisa de 
 // 2. Dos cuentas distintas pueden quedar con LA MISMA clave, y la segunda se vuelve inalcanzable
 // ===================================================================================================
 
-test('ADVERSARIO: dos cuentas nunca pueden compartir la clave con la que se abre su ficha', { skip: 'Espera una decisión de él: ver la cabecera de este archivo.' }, () => {
+test('ADVERSARIO: dos cuentas nunca pueden compartir la clave con la que se abre su ficha', () => {
   // `agruparPorDueno` (nucleo/liquidacion.js) ya arma una clave ÚNICA por grupo y explica por qué le pone
   // prefijo: «Cada clave lleva su prefijo para que un texto que casualmente se parezca a un id no se junte
   // con el dueño enlazado». `armarVista` la tira (`.map(({ clave, ...entrada }) => entrada)` del núcleo) y

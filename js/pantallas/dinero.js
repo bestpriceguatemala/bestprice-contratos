@@ -434,7 +434,9 @@ export function armarVista({ contratos, pagos, duenos } = {}) {
     const registro = g.duenoId ? (registroDe.get(g.duenoId) ?? null) : null;
     const nombre = String(registro?.nombre ?? '').trim() || g.nombre;
     return {
-      clave: claveDeEntrada({ duenoId: g.duenoId, nombre }),
+      // La clave del GRUPO, que el núcleo ya hizo única. Rearmarla desde el nombre que se MUESTRA juntaba
+      // dos cuentas distintas en una sola dirección. Su gemela de comisiones ya usaba `g.clave`.
+      clave: g.clave,
       duenoId: g.duenoId,
       nombre,
       registro,

@@ -685,7 +685,12 @@ export function agruparPorDueno(contratos, pagos) {
       || a.nombre.localeCompare(b.nombre, 'es')
       || porCodigo(a.clave, b.clave)
     ))
-    .map(({ clave, ...entrada }) => entrada);
+    // La clave SE DEVUELVE, no se tira. Es única por grupo —lleva prefijo para que un texto que se parezca
+    // a un id no se junte con el dueño enlazado— y es la que la pantalla necesita para la dirección de la
+    // ficha. Antes se quedaba aquí, la pantalla la rearmaba desde el NOMBRE que se muestra, y dos cuentas
+    // distintas con el mismo nombre visible quedaban con la MISMA dirección: la segunda no se podía abrir
+    // ni pagar nunca. Lo encontró un agente adversario. (3 de diciembre de 2026.)
+    ;
 }
 
 /**
