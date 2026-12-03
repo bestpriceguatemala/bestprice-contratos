@@ -2331,3 +2331,56 @@ test('sacar: la SEGUNDA tarjeta solo cuenta si él la pidió', async () => {
   assert.match(guardado, /4321/, 'y la segunda');
   assert.doesNotMatch(guardado, /55000000004321/, 'tampoco el número completo de la segunda');
 });
+
+// ---------------------------------------------------------------------------------------------------
+// El empleado y su porcentaje: lo que después se le paga de comisión
+// ---------------------------------------------------------------------------------------------------
+// El porcentaje se SELLA en el contrato el día que el carro sale —el que tenía ese empleado ese día— y la
+// pantalla de comisiones paga ESE número, no el de hoy. Las reglas de Firestore protegen que nadie lo
+// cambie después. Lo que faltaba medir es el cable: que lo que él escoge en la pantalla sea lo que queda
+// sellado. (3 de diciembre de 2026.)
+
+test('sacar: el contrato queda sellado con el empleado escogido y SU porcentaje', async () => {
+  const p = await listaParaGuardar({ ruta: 'v1' });
+  p.lanzar('submit', '#sc-form');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.equal(p.guardados.length, 1, `se guardó (dichos: ${JSON.stringify(p.dichos)})`);
+  const c = p.guardados[0].contrato;
+  assert.equal(c.empleadoId, EMPLEADOS.ana.id, 'el empleado que escogió');
+  assert.match(String(c.rentadoPor), /Ana/, 'con su nombre, para el papel');
+  assert.equal(c.porcentajeComision, EMPLEADOS.ana.porcentajeComision, 'y el porcentaje que ESE empleado tiene hoy');
+});
+
+test('sacar: escoger a OTRO empleado sella el porcentaje de ese otro, no el del primero', async () => {
+  // El error que esto atrapa: un cable que se quede con el primero que se escogió. Dos empleados con
+  // porcentajes distintos cobran distinto; sellado el que no es, se le paga de más o de menos durante
+  // todo lo que dure ese contrato.
+  const p = await listaParaGuardar({ ruta: 'v1' });
+  p.clic('#sc-empleado-cambiar');
+  p.teclear('#sc-empleado-buscar', EMPLEADOS.luis.nombre);
+  p.tecla('#sc-empleado-buscar', 'Enter');
+  p.lanzar('submit', '#sc-form');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.equal(p.guardados.length, 1, `se guardó (dichos: ${JSON.stringify(p.dichos)})`);
+  const c = p.guardados[0].contrato;
+  assert.equal(c.empleadoId, EMPLEADOS.luis.id, 'el segundo que escogió');
+  assert.equal(c.porcentajeComision, EMPLEADOS.luis.porcentajeComision, 'y SU porcentaje');
+  assert.notEqual(c.porcentajeComision, EMPLEADOS.ana.porcentajeComision, 'no el del primero');
+});
+
+test('sacar: sin empleado no se guarda nada: el papel tiene que decir quién lo rentó', async () => {
+  const p = await pantallaDeSacar({ ruta: 'v1' });
+  p.clic('#sc-cliente-nuevo');
+  for (const [id, valor] of [
+    ['sc-nc-nombres', 'Juan'], ['sc-nc-apellidos', 'Pérez'],
+    ['sc-nc-documento', '2345 67890 0101'], ['sc-nc-licencia', 'L-445566'], ['sc-nc-telefono', '5555-0000'],
+  ]) p.buscar(`#${id}`).value = valor;
+  p.clic('#sc-cliente-guardar');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  p.buscar('#sc-dias').value = '3';
+  p.buscar('#sc-precio-dia').value = '350';
+  p.lanzar('submit', '#sc-form');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.deepEqual(p.guardados, [], 'no se guardó');
+  assert.ok(p.dichos.some((d) => /quién lo rentó/i.test(d.texto)), `se le dice qué falta: ${JSON.stringify(p.dichos)}`);
+});
