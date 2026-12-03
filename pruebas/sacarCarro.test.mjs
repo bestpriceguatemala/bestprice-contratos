@@ -2269,3 +2269,65 @@ test('sacar: lo que se TECLEA en el monto manda sobre lo que el sistema sugería
   p.teclear('#sc-dias', '3');
   assert.equal(p.buscar('#sc-pago-monto').value, '300', 'lo que él escribió no se lo pisa nadie');
 });
+
+// ---------------------------------------------------------------------------------------------------
+// Las tarjetas: lo que NO puede salir del mostrador, y lo que sí tiene que llegar al contrato
+// ---------------------------------------------------------------------------------------------------
+// El número completo y el CBC se teclean para autorizar en la terminal y NO se guardan: al contrato solo
+// llegan los últimos cuatro dígitos. Eso está medido pieza por pieza; lo que faltaba es el cable —que la
+// pantalla lea esos campos y que el contrato salga con lo que debe y sin lo que no—. (3 de diciembre.)
+
+test('sacar: al contrato llegan los ÚLTIMOS CUATRO dígitos, nunca el número completo ni el CBC', async () => {
+  const p = await listaParaGuardar({ ruta: 'v1' });
+  p.buscar('#sc-t1-numero').value = '4111 1111 1111 9876';
+  p.buscar('#sc-t1-cbc').value = '123';
+  p.buscar('#sc-t1-banco').value = 'Banrural';
+  p.buscar('#sc-t1-autorizacion').value = 'A-5521';
+  p.lanzar('submit', '#sc-form');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.equal(p.guardados.length, 1, `se guardó (dichos: ${JSON.stringify(p.dichos)})`);
+  const guardado = JSON.stringify(p.guardados[0].contrato);
+  assert.doesNotMatch(guardado, /4111111111119876|4111 1111 1111 9876/, 'el número completo NO viaja al contrato');
+  assert.doesNotMatch(guardado, /"cbc"/, 'ni el CBC');
+  assert.match(guardado, /9876/, 'y los últimos cuatro sí, que es con lo que se reconoce la tarjeta');
+  assert.match(guardado, /Banrural/);
+  assert.match(guardado, /A-5521/, 'y el número de autorización, que es lo que se reclama al banco');
+});
+
+test('sacar: el vencimiento se arregla AL LEER, no solo al salir del campo', async () => {
+  // La regla de la casa: lo que se guarda no puede depender de que un evento del navegador haya alcanzado
+  // a correr. Si él escribe «0430» y aprieta Guardar sin salir del campo, igual se guarda «04/30».
+  const p = await listaParaGuardar({ ruta: 'v1' });
+  p.buscar('#sc-t1-numero').value = '4111111111119876';
+  p.buscar('#sc-t1-vencimiento').value = '0430';
+  p.lanzar('submit', '#sc-form');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.equal(p.guardados.length, 1);
+  assert.match(JSON.stringify(p.guardados[0].contrato), /04\/30/, 'se guardó arreglado, sin haber salido del campo');
+});
+
+test('sacar: una tarjeta que él nunca tocó NO se guarda como una tarjeta vacía', async () => {
+  // Un contrato pagado en efectivo guardaba una tarjeta de «•••• / — / — / Q0.00» que no era ninguna
+  // tarjeta, y así salía en el detalle del contrato.
+  const p = await listaParaGuardar({ ruta: 'v1' });
+  p.lanzar('submit', '#sc-form');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.equal(p.guardados.length, 1);
+  const tarjetas = p.guardados[0].contrato.tarjetas ?? [];
+  assert.deepEqual(tarjetas, [], `sin tocar ninguna tarjeta no se guarda ninguna (se guardó ${JSON.stringify(tarjetas)})`);
+});
+
+test('sacar: la SEGUNDA tarjeta solo cuenta si él la pidió', async () => {
+  const p = await listaParaGuardar({ ruta: 'v1' });
+  p.buscar('#sc-t1-numero').value = '4111111111119876';
+  assert.equal(p.buscar('#sc-t2-campos').hidden, true, 'al abrir, la segunda no se ofrece');
+  p.marcar('#sc-t2-agregar');
+  assert.equal(p.buscar('#sc-t2-campos').hidden, false, 'marcarla la abre');
+  p.buscar('#sc-t2-numero').value = '5500 0000 0000 4321';
+  p.lanzar('submit', '#sc-form');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  const guardado = JSON.stringify(p.guardados[0].contrato);
+  assert.match(guardado, /9876/, 'la primera');
+  assert.match(guardado, /4321/, 'y la segunda');
+  assert.doesNotMatch(guardado, /55000000004321/, 'tampoco el número completo de la segunda');
+});
