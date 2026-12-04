@@ -16,7 +16,7 @@ import {
   cajaDeRango, campoPorId, camposQueSeImprimen, fechaParaPapel, textoSeSale, huecosDeLado, acomodoDeTexto,
   ESCALA_QUE_CABE, CALIBRACION_DE_FABRICA, LIMITES, PASOS, calibracionValida, limitar, aplicarTecla,
   cajaEnPapel, transformacionCss, textoDeCalibracion, TARIFAS_DEL_PAPEL, camposFueraDelPapel, PAPELES, PAPEL_POR_OMISION, papelDe,
-  CLAVE_DE_CALIBRACIONES, leerCalibraciones, guardarCalibracion, calibracionActiva,
+  CLAVE_DE_CALIBRACIONES, leerCalibraciones, guardarCalibracion, calibracionActiva, SELLO_DE_CUADRICULA,
 } from '../js/nucleo/hojaContrato.js';
 
 const leerJson = (ruta) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'));
@@ -892,7 +892,7 @@ test('el papel se guarda y se lee con cada impresora, y las que se guardaron sin
   assert.equal(papelDe(leidas.impresoras.Larga).clave, 'oficio');
   assert.equal(papelDe(leidas.impresoras.Corta).clave, PAPEL_POR_OMISION);
   // una impresora guardada con un papel que ya no existe se descarta como cualquier calibración imposible
-  const rota = JSON.stringify({ activa: 'X', impresoras: { X: { dx: 0, dy: 0, escala: 1, papel: 'tabloide' }, Y: { dx: 0, dy: 0, escala: 1 } } });
+  const rota = JSON.stringify({ activa: 'X', impresoras: { X: sellada({ dx: 0, dy: 0, escala: 1, papel: 'tabloide' }), Y: sellada({ dx: 0, dy: 0, escala: 1 }) } });
   assert.deepEqual(Object.keys(leerCalibraciones(almacenConBasura(rota)).impresoras), ['Y']);
   assert.equal(leerCalibraciones(almacenConBasura(rota)).activa, null);
   // guardar con un papel imposible lanza
@@ -980,14 +980,47 @@ test('leerCalibraciones: un almacén vacío, que lanza o que devuelve basura da 
   for (const raro of [undefined, 0, {}, []]) assert.deepEqual(leerCalibraciones(almacenConBasura(raro)), VACIO, JSON.stringify(raro));
 });
 
+/** Una calibración como la deja guardada `guardarCalibracion`: con el sello de la cuadrícula de hoy. */
+const sellada = (c) => ({ ...c, sello: SELLO_DE_CUADRICULA });
+
+test('una calibración guardada con OTRA cuadrícula se descarta: se vuelve a la de fábrica', () => {
+  // El 4 de diciembre de 2026 las filas se estiraron un 16 % contra su formulario. Los tres números de una
+  // calibración se midieron CONTRA una cuadrícula: con otra debajo ya no quieren decir nada, y moverla con ellos
+  // sale peor que no moverla. El caso real: la computadora del mostrador tenía un ajuste viejo guardado, y
+  // `calibracionActiva` lo prefería sobre el de fábrica recién medido — así que el arreglo no se aplicaba nunca
+  // y el papel seguía saliendo corrido por más que el código cambiara.
+  const viejo = JSON.stringify({ activa: 'Mostrador', impresoras: { Mostrador: { dx: 0, dy: 0, escala: 0.77 } } });
+  const almacen = almacenConBasura(viejo);
+  assert.deepEqual(leerCalibraciones(almacen), { activa: null, impresoras: {} }, 'sin sello, se descarta');
+  const activa = calibracionActiva(almacen);
+  assert.equal(activa.calibrada, false, 'la pantalla tiene que decir que no está calibrada');
+  assert.deepEqual(activa.cal, { ...CALIBRACION_DE_FABRICA }, 'y se imprime con lo medido, no con lo viejo');
+  // un sello de otra cuadrícula tampoco pasa
+  const otra = JSON.stringify({ activa: 'M', impresoras: { M: { dx: 0, dy: 0, escala: 0.9, sello: 'filas-1.0' } } });
+  assert.deepEqual(leerCalibraciones(almacenConBasura(otra)).impresoras, {});
+});
+
+test('guardarCalibracion sella TODAS las impresoras, no solo la que se acaba de guardar', () => {
+  // `leerCalibraciones` quita el sello al leer (no es parte de la calibración). Si al escribir se sellara solo la
+  // nueva, las demás saldrían sin sello y se perderían en la lectura siguiente.
+  const almacen = almacenEnMemoria();
+  guardarCalibracion(almacen, 'Oficina', { dx: 1, dy: 1, escala: 1 });
+  guardarCalibracion(almacen, 'Mostrador', { dx: -2, dy: 0, escala: 0.9 });
+  assert.deepEqual(Object.keys(leerCalibraciones(almacen).impresoras).sort(), ['Mostrador', 'Oficina']);
+  const crudo = JSON.parse(almacen.datos.get(CLAVE_DE_CALIBRACIONES));
+  for (const nombre of ['Oficina', 'Mostrador']) {
+    assert.equal(crudo.impresoras[nombre].sello, SELLO_DE_CUADRICULA, nombre);
+  }
+});
+
 test('leerCalibraciones: las impresoras con números imposibles se descartan, las buenas se quedan', () => {
   const guardado = JSON.stringify({
     activa: 'Oficina',
     impresoras: {
-      Oficina: { dx: 1, dy: 2, escala: 0.98 },
-      Rota: { dx: 'uno', dy: 0, escala: 1 },
-      Enorme: { dx: 900, dy: 0, escala: 1 },
-      SinEscala: { dx: 0, dy: 0 },
+      Oficina: sellada({ dx: 1, dy: 2, escala: 0.98 }),
+      Rota: sellada({ dx: 'uno', dy: 0, escala: 1 }),
+      Enorme: sellada({ dx: 900, dy: 0, escala: 1 }),
+      SinEscala: sellada({ dx: 0, dy: 0 }),
       Nula: null,
     },
   });
@@ -995,13 +1028,13 @@ test('leerCalibraciones: las impresoras con números imposibles se descartan, la
 });
 
 test('leerCalibraciones: una «activa» que apunta a una impresora que no existe o que se descartó queda en null', () => {
-  const inexistente = JSON.stringify({ activa: 'Fantasma', impresoras: { Oficina: { dx: 0, dy: 0, escala: 1 } } });
+  const inexistente = JSON.stringify({ activa: 'Fantasma', impresoras: { Oficina: sellada({ dx: 0, dy: 0, escala: 1 }) } });
   assert.equal(leerCalibraciones(almacenConBasura(inexistente)).activa, null);
-  const descartada = JSON.stringify({ activa: 'Rota', impresoras: { Rota: { dx: 99999, dy: 0, escala: 1 }, Buena: { dx: 0, dy: 0, escala: 1 } } });
+  const descartada = JSON.stringify({ activa: 'Rota', impresoras: { Rota: sellada({ dx: 99999, dy: 0, escala: 1 }), Buena: sellada({ dx: 0, dy: 0, escala: 1 }) } });
   const leida = leerCalibraciones(almacenConBasura(descartada));
   assert.equal(leida.activa, null);
   assert.deepEqual(Object.keys(leida.impresoras), ['Buena']);
-  const numerica = JSON.stringify({ activa: 7, impresoras: { 7: { dx: 0, dy: 0, escala: 1 } } });
+  const numerica = JSON.stringify({ activa: 7, impresoras: { 7: sellada({ dx: 0, dy: 0, escala: 1 }) } });
   assert.equal(leerCalibraciones(almacenConBasura(numerica)).activa, null, 'una activa que no es texto no vale');
 });
 

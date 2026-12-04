@@ -516,6 +516,22 @@ const soloLoSuyo = (c) => (c.papel === undefined
   ? { dx: c.dx, dy: c.dy, escala: c.escala }
   : { dx: c.dx, dy: c.dy, escala: c.escala, papel: c.papel });
 
+/**
+ * El sello de la CUADRÍCULA con la que se calibró. Una calibración son tres números medidos CONTRA una
+ * cuadrícula: si la cuadrícula cambia debajo —como cambió el 4 de diciembre de 2026, cuando las filas se
+ * estiraron un 16 % contra su formulario—, esos tres números ya no quieren decir nada y mover la hoja con ellos
+ * sale peor que no moverla.
+ *
+ * El caso que lo trajo: la computadora del mostrador tenía un ajuste guardado de antes. `calibracionActiva` lo
+ * prefería sobre el de fábrica, así que el de fábrica recién MEDIDO no se aplicaba nunca y el papel seguía
+ * saliendo igual de corrido por más que el código cambiara. Nadie podía verlo sin leer un renglón de la pantalla.
+ *
+ * Con el sello, una calibración de otra cuadrícula se descarta al leerla y se vuelve a la de fábrica, que la
+ * pantalla ya anuncia en voz alta («todavía no tiene una impresora calibrada»). Se pierde el ajuste viejo a
+ * propósito: era un ajuste de otra hoja.
+ */
+export const SELLO_DE_CUADRICULA = `filas-${ESTIRADO_DE_FILAS}`;
+
 const aMilesimas = (n) => Math.round(n * 1000) / 1000;
 
 /** Recorta cada valor a lo posible y lo deja en milésimas (0.1 + 0.2 no debe dar 0.30000000000000004 en un texto). */
@@ -616,7 +632,8 @@ export function leerCalibraciones(almacen) {
   if (!crudo || typeof crudo !== 'object' || !crudo.impresoras || typeof crudo.impresoras !== 'object') return vacio;
   const impresoras = {};
   for (const [nombre, c] of Object.entries(crudo.impresoras)) {
-    if (calibracionValida(c)) impresoras[nombre] = soloLoSuyo(c);
+    // Sin el sello de ESTA cuadrícula, se descarta: ver SELLO_DE_CUADRICULA.
+    if (c && c.sello === SELLO_DE_CUADRICULA && calibracionValida(c)) impresoras[nombre] = soloLoSuyo(c);
   }
   const activa = typeof crudo.activa === 'string' && impresoras[crudo.activa] ? crudo.activa : null;
   return { activa, impresoras };
@@ -631,7 +648,12 @@ export function guardarCalibracion(almacen, nombre, cal) {
   actuales.impresoras[limpio] = soloLoSuyo(cal);
   actuales.activa = limpio;
   try {
-    almacen.setItem(CLAVE_DE_CALIBRACIONES, JSON.stringify(actuales));
+    // El sello va al ESCRIBIR, y a todas: `leerCalibraciones` lo quita al leer (no es parte de la calibración),
+    // así que sellar solo la que se acaba de guardar dejaría a las demás sin sello y se perderían en la próxima
+    // lectura. Las que están aquí ya pasaron la revisión del sello al leerse.
+    const conSello = Object.fromEntries(Object.entries(actuales.impresoras)
+      .map(([n, c]) => [n, { ...c, sello: SELLO_DE_CUADRICULA }]));
+    almacen.setItem(CLAVE_DE_CALIBRACIONES, JSON.stringify({ ...actuales, impresoras: conSello }));
   } catch {
     // Ventana privada o datos bloqueados: decir «guardado» sin haber guardado nada sería peor que avisar.
     throw new Error('No se pudo guardar el ajuste en esta computadora: el navegador no deja guardar datos (¿ventana privada?).');
