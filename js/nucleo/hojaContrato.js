@@ -27,8 +27,14 @@ export const PAPELES = Object.freeze({
   oficio: Object.freeze({ clave: 'oficio', nombre: 'Oficio', de: 'del oficio', anchoMm: 215.9, altoMm: 330.2 }),
 });
 
-/** El papel de una impresora que nadie ha calibrado, o cuya calibración no dice cuál. Se cambia aquí cuando él conteste. */
-export const PAPEL_POR_OMISION = 'carta';
+/**
+ * El papel de una impresora que nadie ha calibrado, o cuya calibración no dice cuál.
+ *
+ * **OFICIO**, contestado por el dueño el 4 de diciembre de 2026: «El contrato es oficio». Hasta ese día decía `carta`
+ * como suposición, y con ella la hoja se armaba de 279.4 mm de alto cuando su formulario mide 330.2: el navegador
+ * imprimía una página más corta que el papel y todo quedaba empujado contra el borde de arriba.
+ */
+export const PAPEL_POR_OMISION = 'oficio';
 
 /** La carta: lo que usan los cálculos de ancho (que no cambian entre los dos papeles). */
 export const PAPEL = PAPELES.carta;

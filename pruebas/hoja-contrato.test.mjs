@@ -827,7 +827,11 @@ test('camposFueraDelPapel: un corrimiento también puede sacar casillas por cual
   assert.ok(camposFueraDelPapel({ dx: 8, dy: 0, escala: fabrica }).includes('horaSalida'), 'a la derecha');
   assert.ok(camposFueraDelPapel({ dx: -20, dy: 0, escala: fabrica }).includes('etiquetaAcepto'), 'a la izquierda: la primera columna empieza en 17.9 mm');
   assert.ok(camposFueraDelPapel({ dx: 0, dy: -35, escala: fabrica }).includes('etiquetaAcepto'), 'arriba: la hoja empieza en 18.5 mm y su primera casilla en 29');
-  assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica }).includes('empleadoCodigo'), 'abajo');
+  // Abajo: en el oficio (el papel de por omisión desde el 4 de diciembre de 2026) sobran 51 mm más, así que
+  // hay que correrla mucho más para que se caiga por el pie.
+  assert.ok(camposFueraDelPapel({ dx: 0, dy: 140, escala: fabrica }).includes('empleadoCodigo'), 'abajo, en el oficio');
+  assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'carta' }).includes('empleadoCodigo'), 'abajo, en la carta');
+  assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica }), [], 'y esos mismos 90 mm el oficio los sostiene');
   // y un corrimiento chico hacia adentro no saca nada
   assert.deepEqual(camposFueraDelPapel({ dx: -1, dy: 1, escala: fabrica }), []);
 });
@@ -885,8 +889,9 @@ test('el papel se guarda y se lee con cada impresora, y las que se guardaron sin
 
 test('camposFueraDelPapel: el oficio da 51 mm más abajo y el mismo ancho; la escala que cabe es la misma', () => {
   const fabrica = CALIBRACION_DE_FABRICA.escala;
-  // 90 mm hacia abajo saca «rentadoPor» de la carta, y el oficio todavía lo sostiene
-  assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica }).includes('empleadoCodigo'));
+  // 90 mm hacia abajo saca «rentadoPor» de la carta, y el oficio todavía lo sostiene. Desde el 4 de diciembre de
+  // 2026 el papel de por omisión es el oficio (el suyo), así que una calibración sin papel lo sostiene también.
+  assert.ok(!camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica }).includes('empleadoCodigo'));
   assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'carta' }).includes('empleadoCodigo'));
   assert.ok(!camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'oficio' }).includes('empleadoCodigo'));
   // pero lo de la derecha se corta igual en los dos: el ancho no cambia

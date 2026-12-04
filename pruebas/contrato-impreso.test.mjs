@@ -895,7 +895,7 @@ test('las cajas de la prueba están exactamente donde se imprimiría el dato', (
 });
 
 test('la regla de la hoja de prueba marca cada 5 mm, numera cada 10 y NO se corre con la calibración', () => {
-  const calibrada = htmlHojaDePrueba({ dx: 7, dy: -9, escala: 0.9 });
+  const calibrada = htmlHojaDePrueba({ dx: 7, dy: -9, escala: 0.9, papel: 'carta' });
   assert.equal((calibrada.match(/hp-marca-x/g) || []).length, 44, 'de 0 a 215 mm, cada 5');
   assert.equal((calibrada.match(/hp-marca-y/g) || []).length, 56, 'de 0 a 275 mm, cada 5');
   assert.equal((calibrada.match(/hp-larga/g) || []).length, 22 + 28, 'una larga cada 10 mm en cada borde');
@@ -1079,17 +1079,17 @@ test('pintarContratoImpreso dibuja la hoja con las tarjetas enmascaradas y engan
   c.nodo('[data-accion="volver"]');
 });
 
-test('una calibración que dejaría casillas fuera de la carta se avisa en la pantalla de imprimir, con los nombres de las casillas', () => {
+test('una calibración que dejaría casillas fuera del papel se avisa en la pantalla de imprimir, con los nombres de las casillas', () => {
   const almacen = almacenEspia();
   guardarCalibracion(almacen, 'Grande', { dx: 0, dy: 0, escala: 1 });
   const c = contenedorFalso();
   pintarContratoImpreso(c, entrada(), { almacen });
-  assert.match(c.avisos(), /casillas se salen de la carta y se cortarían en el papel: [^<]*Hora de salida/);
+  assert.match(c.avisos(), /casillas se salen del oficio y se cortarían en el papel: [^<]*Hora de salida/);
   assert.match(c.avisos(), /Achica la hoja en «Calibrar impresora» \(tecla −\)/);
   // con la de fábrica, ningún aviso de eso
   const bien = contenedorFalso();
   pintarContratoImpreso(bien, entrada(), { almacen: almacenEspia() });
-  assert.ok(!/se salen de la carta/.test(bien.avisos()));
+  assert.ok(!/se salen del oficio/.test(bien.avisos()));
   // y una casilla sin dato no cuenta: no se corta nada que no se vaya a imprimir
   const sinHoras = contenedorFalso();
   pintarContratoImpreso(sinHoras, entrada({ contrato: contrato({ horaSalida: '', precioDia: 0, seguroDia: 0, seguroTercerosDia: 0, deducible: 0, deducibleBajo: 0, seguroMenoresDia: 0, seguroPaiDia: 0, cartaPoderPrecio: 0, cartaPoderDestino: '', variosPrecio: 0, variosDescripcion: '', fechaSalida: '2026-08-20' }) }), { almacen });
@@ -1101,29 +1101,34 @@ test('una calibración que dejaría casillas fuera de la carta se avisa en la pa
 // ---------------------------------------------------------------------------
 
 const OFICIO = { dx: 0, dy: 0, escala: 0.77, papel: 'oficio' };
+// Desde el 4 de diciembre de 2026 el papel de por omisión es el oficio (su formulario), así que lo que se
+// prueba de la carta tiene que pedirla.
+const CARTA = { dx: 0, dy: 0, escala: 0.77, papel: 'carta' };
 
 test('hay dos papeles, del mismo ancho: la carta de 8.5 × 11 y el oficio de 8.5 × 13 pulgadas; y la carta es el de por omisión', () => {
   assert.deepEqual(Object.keys(PAPELES), ['carta', 'oficio']);
   assert.equal(PAPELES.carta.altoMm, 279.4);
   assert.ok(Math.abs(PAPELES.oficio.altoMm - 13 * 25.4) < 0.001, 'el oficio mide 13 pulgadas: 330.2 mm (21.6 × 33 cm), no 14 como el «Legal»');
   assert.equal(PAPELES.oficio.anchoMm, PAPELES.carta.anchoMm, 'el ancho no cambia, así que la escala horizontal tampoco');
-  assert.equal(PAPEL_POR_OMISION, 'carta', 'hasta que él conteste, la carta (una línea en hojaContrato.js)');
-  assert.equal(papelDe(undefined).clave, 'carta');
-  assert.equal(papelDe({}).clave, 'carta');
+  // Contestado el 4 de diciembre de 2026: «El contrato es oficio». Antes era `carta`, una suposición, y con ella la
+  // hoja salía 51 mm más corta que su formulario, con todo empujado contra el borde de arriba.
+  assert.equal(PAPEL_POR_OMISION, 'oficio', 'su formulario es oficio (una línea en hojaContrato.js)');
+  assert.equal(papelDe(undefined).clave, 'oficio');
+  assert.equal(papelDe({}).clave, 'oficio');
   assert.equal(papelDe({ papel: 'oficio' }).clave, 'oficio');
-  assert.equal(papelDe({ papel: 'tabloide' }).clave, 'carta', 'un papel que no se conoce vuelve al de por omisión');
-  assert.equal(papelDe({ papel: 'toString' }).clave, 'carta');
+  assert.equal(papelDe({ papel: 'tabloide' }).clave, 'oficio', 'un papel que no se conoce vuelve al de por omisión');
+  assert.equal(papelDe({ papel: 'toString' }).clave, 'oficio');
 });
 
 test('la hoja del contrato trae el tamaño del papel de la calibración en su atributo style', () => {
-  assert.match(html(), /<article class="hoja-contrato"[^>]*style="width:215\.9mm;height:279\.4mm">/);
+  assert.match(html({}, CARTA), /<article class="hoja-contrato"[^>]*style="width:215\.9mm;height:279\.4mm">/);
   assert.match(html({}, OFICIO), /<article class="hoja-contrato"[^>]*style="width:215\.9mm;height:330\.2mm">/);
   // el transform no cambia por el papel: sigue siendo uno solo
   assert.equal((html({}, OFICIO).match(/transform:/g) || []).length, 1);
 });
 
 test('la hoja de prueba en oficio: regla hasta 330 mm, tamaño del papel en la hoja y el nombre del papel en el rótulo', () => {
-  const carta = htmlHojaDePrueba();
+  const carta = htmlHojaDePrueba(CARTA);
   const oficio = htmlHojaDePrueba(OFICIO);
   assert.match(oficio, /<article class="hoja-contrato hoja-de-prueba"[^>]*style="width:215\.9mm;height:330\.2mm">/);
   assert.match(carta, /style="width:215\.9mm;height:279\.4mm"/);
@@ -1164,7 +1169,9 @@ test('la pantalla de imprimir con una impresora de oficio: la hoja del tamaño d
   assert.match(c.innerHTML, /<div class="hc-vista hc-vista-oficio" data-pieza="vista">/);
   // con una de carta, nada de eso
   const carta = contenedorFalso();
-  pintarContratoImpreso(carta, entrada(), { almacen: almacenEspia() });
+  const deCarta = almacenEspia();
+  guardarCalibracion(deCarta, 'Corta', CARTA);
+  pintarContratoImpreso(carta, entrada(), { almacen: deCarta });
   assert.match(carta.innerHTML, /tamaño Carta, escala 100 %/);
   assert.ok(!/hc-vista-oficio/.test(carta.innerHTML));
 });
@@ -1190,8 +1197,11 @@ test('el selector de papel de la pantalla de calibrar: carta y oficio, se escoge
     const almacen = almacenEspia();
     const c = contenedorFalso();
     const pantalla = pintarCalibracion(c, { almacen });
-    assert.match(c.innerHTML, /<select id="hc-papel"><option value="carta" selected>Carta \(215\.9 × 279\.4 mm\)<\/option><option value="oficio">Oficio \(215\.9 × 330\.2 mm\)<\/option><\/select>/);
-    assert.equal(papelDe(pantalla.cal()).clave, 'carta');
+    assert.match(c.innerHTML, /<select id="hc-papel"><option value="carta">Carta \(215\.9 × 279\.4 mm\)<\/option><option value="oficio" selected>Oficio \(215\.9 × 330\.2 mm\)<\/option><\/select>/);
+    assert.equal(papelDe(pantalla.cal()).clave, 'oficio', 'arranca en el suyo');
+    // escoger carta y volver: el selector manda sobre el de por omisión
+    c.nodo('#hc-papel').oyentes.change({ target: { value: 'carta' } });
+    assert.equal(pantalla.cal().papel, 'carta');
     // escoger oficio: la hoja de prueba pasa al alto del oficio, la vista reserva su alto y la página de impresión cambia
     c.nodo('#hc-papel').oyentes.change({ target: { value: 'oficio' } });
     assert.equal(pantalla.cal().papel, 'oficio');
@@ -1242,10 +1252,10 @@ test('al escribir el nombre de una impresora de oficio ya guardada, el selector 
   try {
     const almacen = almacenEspia();
     guardarCalibracion(almacen, 'Larga', { dx: 1, dy: 0, escala: 0.77, papel: 'oficio' });
-    guardarCalibracion(almacen, 'Corta', { dx: 0, dy: 0, escala: 0.77 });
+    guardarCalibracion(almacen, 'Corta', CARTA);
     const c = contenedorFalso();
     const pantalla = pintarCalibracion(c, { almacen });
-    assert.equal(pantalla.cal().papel, undefined, 'la activa (la última) es la corta, sin papel escogido: carta');
+    assert.equal(pantalla.cal().papel, 'carta', 'la activa (la última) es la corta, de carta');
     c.nodo('#hc-nombre').oyentes.input({ target: { value: 'Larga' } });
     assert.equal(pantalla.cal().papel, 'oficio');
     assert.equal(c.nodo('#hc-papel').value, 'oficio');
@@ -1295,7 +1305,7 @@ test('sin cliente no se dibuja una hoja: se dibuja una barra roja que dice por q
 test('una calibración guardada se usa en la hoja, y sin ninguna la pantalla avisa que el primer papel sale corrido', () => {
   const sin = contenedorFalso();
   pintarContratoImpreso(sin, entrada(), { almacen: almacenEspia() });
-  assert.match(sin.innerHTML, /todavía no tiene una impresora calibrada: el primer papel sale corrido \(ajuste de fábrica, papel Carta: /);
+  assert.match(sin.innerHTML, /todavía no tiene una impresora calibrada: el primer papel sale corrido \(ajuste de fábrica, papel Oficio: /);
   assert.ok(sin.vista().includes(`scale(${CALIBRACION_DE_FABRICA.escala})`));
 
   const almacen = almacenEspia();
@@ -1303,7 +1313,7 @@ test('una calibración guardada se usa en la hoja, y sin ninguna la pantalla avi
   const con = contenedorFalso();
   pintarContratoImpreso(con, entrada(), { almacen });
   assert.ok(con.vista().includes('translate(1.5mm, -0.5mm) scale(0.98)'));
-  assert.match(con.innerHTML, /Impresora «Oficina &lt;1&gt;», papel Carta: 1\.5 mm a la derecha, 0\.5 mm hacia arriba, 98\.0 % del tamaño de Excel/);
+  assert.match(con.innerHTML, /Impresora «Oficina &lt;1&gt;», papel Oficio: 1\.5 mm a la derecha, 0\.5 mm hacia arriba, 98\.0 % del tamaño de Excel/);
   assert.ok(!con.innerHTML.includes('no tiene una impresora calibrada'));
 });
 
@@ -1571,13 +1581,13 @@ function navegadorFalso() {
   };
 }
 
-test('mientras la pantalla de imprimir está abierta la página de impresión es la carta SIN margen (la suelta y la de nombre), y al salir se quita', () => {
+test('mientras la pantalla de imprimir está abierta la página de impresión es la de su papel SIN margen (la suelta y la de nombre), y al salir se quita', () => {
   const nav = navegadorFalso();
   try {
     pintarContratoImpreso(contenedorFalso(), entrada(), { almacen: almacenEspia() });
     assert.equal(nav.estilos.length, 1);
     assert.equal(nav.estilos[0].id, 'hc-estilo-de-pagina');
-    assert.equal(nav.estilos[0].textContent, '@page { size: 215.9mm 279.4mm; margin: 0; } @page contrato-papel { size: 215.9mm 279.4mm; margin: 0; }');
+    assert.equal(nav.estilos[0].textContent, '@page { size: 215.9mm 330.2mm; margin: 0; } @page contrato-papel { size: 215.9mm 330.2mm; margin: 0; }');
     // pintar otra vez no deja dos
     pintarContratoImpreso(contenedorFalso(), entrada(), { almacen: almacenEspia() });
     assert.equal(nav.estilos.length, 1);
@@ -1748,21 +1758,21 @@ test('la pantalla de calibrar trae los cinco pasos en palabras, el nombre de la 
   assert.ok(c.innerHTML.includes('id="hc-nombre"'));
 });
 
-test('en la pantalla de calibrar, un ajuste que deja casillas fuera de la carta lo dice en el renglón del ajuste, y se quita al corregirlo', () => {
+test('en la pantalla de calibrar, un ajuste que deja casillas fuera del papel lo dice en el renglón del ajuste, y se quita al corregirlo', () => {
   const nav = navegadorFalso();
   try {
     const c = contenedorFalso();
     const pantalla = pintarCalibracion(c, { almacen: almacenEspia() });
-    assert.ok(!/se salen de la carta/.test(c.nodo('[data-pieza="lectura"]').textContent));
+    assert.ok(!/se salen del oficio/.test(c.nodo('[data-pieza="lectura"]').textContent));
     // + con Ctrl: 0.05 de golpe, hasta pasarse de lo que cabe
     const tecla = (key, extra = {}) => nav.doc.keydown({ key, target: { matches: () => false }, preventDefault() {}, ...extra });
     tecla('+', { ctrlKey: true });
     tecla('+', { ctrlKey: true });
     assert.ok(pantalla.cal().escala > CALIBRACION_DE_FABRICA.escala);
-    assert.match(c.nodo('[data-pieza="lectura"]').textContent, /casillas se salen de la carta y se cortarían en el papel: .*Achica la hoja/);
+    assert.match(c.nodo('[data-pieza="lectura"]').textContent, /casillas se salen del oficio y se cortarían en el papel: .*Achica la hoja/);
     tecla('-', { ctrlKey: true });
     tecla('-', { ctrlKey: true });
-    assert.ok(!/se salen de la carta/.test(c.nodo('[data-pieza="lectura"]').textContent), 'de vuelta a lo que cabe, el aviso se va');
+    assert.ok(!/se salen del oficio/.test(c.nodo('[data-pieza="lectura"]').textContent), 'de vuelta a lo que cabe, el aviso se va');
   } finally {
     nav.restaurar();
   }
