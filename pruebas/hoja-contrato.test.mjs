@@ -705,7 +705,10 @@ test('ESCALA_QUE_CABE es la más grande, en centésimas, con la que la hoja cabe
   const caben = (escala) => ORIGEN_MM.x + (escala * HOJA_MM.ancho) + 5 <= PAPEL.anchoMm;
   assert.equal(caben(ESCALA_QUE_CABE), true);
   assert.equal(caben(ESCALA_QUE_CABE + 0.01), false, 'una centésima más ya no cabe');
-  assert.deepEqual({ ...CALIBRACION_DE_FABRICA }, { dx: 0, dy: 0, escala: ESCALA_QUE_CABE });
+  // Desde el 4 de diciembre de 2026 la de fábrica NO es un valor inventado para que quepa: son las medidas de
+  // las fotos del formulario del dueño (ver el comentario en hojaContrato.js). Por eso ya no vale ESCALA_QUE_CABE.
+  assert.deepEqual({ ...CALIBRACION_DE_FABRICA }, { dx: -9.2, dy: 2.9, escala: 0.795 });
+  assert.ok(CALIBRACION_DE_FABRICA.escala > ESCALA_QUE_CABE, 'lo medido es más grande que lo que se suponía');
   assert.ok(Object.isFrozen(CALIBRACION_DE_FABRICA), 'nadie puede cambiar la de fábrica por descuido');
   assert.ok(calibracionValida(CALIBRACION_DE_FABRICA));
 });
@@ -831,9 +834,9 @@ test('camposFueraDelPapel: un corrimiento también puede sacar casillas por cual
   // hay que correrla mucho más para que se caiga por el pie.
   assert.ok(camposFueraDelPapel({ dx: 0, dy: 140, escala: fabrica }).includes('empleadoCodigo'), 'abajo, en el oficio');
   assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'carta' }).includes('empleadoCodigo'), 'abajo, en la carta');
-  assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica }), [], 'y esos mismos 90 mm el oficio los sostiene');
+  assert.deepEqual(camposFueraDelPapel({ ...CALIBRACION_DE_FABRICA, dy: 90 }), [], 'y esos mismos 90 mm el oficio los sostiene');
   // y un corrimiento chico hacia adentro no saca nada
-  assert.deepEqual(camposFueraDelPapel({ dx: -1, dy: 1, escala: fabrica }), []);
+  assert.deepEqual(camposFueraDelPapel({ ...CALIBRACION_DE_FABRICA, dy: 1 }), []);
 });
 
 test('los dos papeles: carta de 8.5 × 11 y oficio de 8.5 × 13 pulgadas, del mismo ancho, y el oficio NO es el «Legal» de 14', () => {
@@ -894,9 +897,11 @@ test('camposFueraDelPapel: el oficio da 51 mm más abajo y el mismo ancho; la es
   assert.ok(!camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica }).includes('empleadoCodigo'));
   assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'carta' }).includes('empleadoCodigo'));
   assert.ok(!camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'oficio' }).includes('empleadoCodigo'));
-  // pero lo de la derecha se corta igual en los dos: el ancho no cambia
+  // pero lo de la derecha se corta igual en los dos: el ancho no cambia. Con dx 0 (el borde de A donde lo pone
+  // Excel) el límite es ESCALA_QUE_CABE, no la escala de fábrica: la de fábrica es más grande y solo cabe porque
+  // su corrimiento mete la hoja 9.2 mm a la izquierda.
   for (const papel of ['carta', 'oficio']) {
-    assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: fabrica, papel }), [], papel);
+    assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: ESCALA_QUE_CABE, papel }), [], papel);
     assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: 0.79, papel }), [], papel);
     assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: 0.8, papel }), ['horaSalida', 'horaEntrada'], papel);
   }
@@ -1055,5 +1060,5 @@ test('calibracionActiva: con una impresora guardada trae su ajuste, y entrega un
   assert.equal(calibracionActiva(almacen).cal.dx, 1.5, 'cambiar lo devuelto no cambia lo guardado');
   const deFabrica = calibracionActiva(almacenEnMemoria());
   deFabrica.cal.dx = 99;
-  assert.equal(CALIBRACION_DE_FABRICA.dx, 0, 'ni la de fábrica');
+  assert.equal(CALIBRACION_DE_FABRICA.dx, -9.2, 'ni la de fábrica');
 });

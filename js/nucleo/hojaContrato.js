@@ -443,8 +443,29 @@ export function acomodoDeTexto(campo, texto) {
  */
 export const ESCALA_QUE_CABE = Math.floor(((PAPEL.anchoMm - ORIGEN_MM.x - MARGEN_DERECHO_DE_EXCEL_MM) / HOJA_MM.ancho) * 100) / 100;
 
-/** La calibración de una impresora que nadie ha calibrado todavía. */
-export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: 0, dy: 0, escala: ESCALA_QUE_CABE });
+/**
+ * La calibración de una impresora que nadie ha calibrado todavía.
+ *
+ * Ya no es una suposición: el 4 de diciembre de 2026 el dueño mandó dos fotos de su formulario en blanco y se
+ * MIDIERON las rayas impresas contra la cuadrícula del Excel (analisis/imp-contrato/, sección «formulario»).
+ * Las dos fotos coincidieron dentro de 0.2 mm:
+ *
+ *   - el marco impreso del formulario arranca a 8.70 mm de la orilla izquierda del papel y mide 198.96 mm de
+ *     ancho; la hoja de Excel mide 250.24 mm, así que el tamaño es 198.96 / 250.24 = **0.795**;
+ *   - de ahí el corrimiento: 8.70 − 17.9 (donde Excel pone el borde de A) = **−9.2 mm**;
+ *   - la cuadrícula de datos empieza a 21.4 mm de la orilla de arriba, contra los 18.52 de Excel: **+2.9 mm**.
+ *
+ * El ALTO queda anclado arriba y NO está medido: las filas del Excel son tan juntas (una raya cada 3 mm a este
+ * tamaño) que cualquier renglón del formulario cae cerca de alguna, y el ajuste no distingue entre un tamaño y
+ * otro. Lo que falta para cerrarlo es una foto de un contrato IMPRESO sobre el formulario: con los datos encima
+ * de las casillas, el ancla deja de ser una suposición. Hasta entonces, lo de arriba de la hoja calza y lo de
+ * abajo puede quedar corrido.
+ *
+ * Antes de esta medición esto decía `{ dx: 0, dy: 0, escala: ESCALA_QUE_CABE }` (0.77): un valor inventado para
+ * que la hoja cupiera a lo ancho, que imprimía todo un 23 % más chico y, por achicar también a lo alto, dejaba
+ * el pie de la hoja 5 cm más arriba de donde iba. De ahí sus dos quejas: «más pequeña» y «todo muy arriba».
+ */
+export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -9.2, dy: 2.9, escala: 0.795 });
 
 export const LIMITES = Object.freeze({
   dx: [-40, 40], dy: [-40, 40], escala: [0.5, 1.2],
