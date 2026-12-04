@@ -57,7 +57,7 @@ import {
 // Escrito a mano, "Juan Pérez" y "juan perez" eran dos personas distintas para
 // el sistema, y lo que se le debe a uno se partía en dos cuentas.
 import {
-  CAMPOS_DUENO, construirDueno, faltaAlgoEnDueno, textoDeDueno,
+  CAMPOS_DUENO, construirDueno, faltaAlgoEnDueno, textoDeDueno, duenoQueFaltaRegistrar,
 } from '../nucleo/dueno.js';
 // Quién rentó el carro se escoge de la lista de empleados (por código o por nombre), y el contrato se queda con el
 // porcentaje que ese empleado tenga guardado: el mostrador ni lo escribe, ni lo ve, ni lo cambia (§12b del diseño).
@@ -2088,6 +2088,50 @@ export async function pintarSacarCarro(contenedor, parametroRuta, {
     }
   }
 
+  /**
+   * El dueño que se TECLEÓ y nunca se dio de alta, resuelto AL GUARDAR la salida (4 de diciembre de
+   * 2026). Antes ese nombre viajaba al contrato como texto suelto y en Dinero salía como un grupo «sin
+   * enlazar» que había que enlazar a mano, uno por uno, mientras el subarriendo se le acumulaba a una
+   * cuenta que no existía.
+   *
+   * Al guardar y no mientras escribe, decisión suya: buscar «jo» y no encontrar nada no puede dejar un
+   * dueño llamado «jo» registrado para siempre. A quién enlazar y a quién crear lo decide
+   * `duenoQueFaltaRegistrar` (nucleo/dueno.js), que es puro y se prueba aparte.
+   *
+   * REGLA QUE NO SE NEGOCIA: esto NUNCA traba una salida. Si el alta falla, se sale en silencio y el
+   * contrato se guarda como siempre, con el nombre como texto — exactamente lo que hacía hasta hoy. Por
+   * eso el `catch` no avisa nada: el mostrador tiene al cliente enfrente y lo que importa es el carro
+   * saliendo, no la ficha del dueño, que se puede enlazar después.
+   */
+  async function darDeAltaAlDuenoTecleado() {
+    // El nombre lo decide `duenoDelContrato`, el mismo que arma el que se IMPRIME en el contrato: así
+    // el nombre de la cuenta que se crea y el del papel no pueden salir distintos.
+    const { dueno: nombre } = duenoDelContrato({
+      escogido: null, buscado: texto('sc-dueno-buscar'), nuevo: texto('sc-nd-nombre'),
+    });
+    const { items, fallo } = listaDuenos.estado();
+    const que = duenoQueFaltaRegistrar({
+      nombre, campos: leerCamposDueno(), duenos: items, falloDuenos: fallo,
+    });
+    if (!que) return;
+    if (que.existente) {
+      elegirDueno(que.existente);
+      return;
+    }
+    try {
+      const dueno = await guardarElDueno(await altaDeDueno.paraGuardar(que.nuevo));
+      altaDeDueno.terminada();
+      buscadorDuenos.registrarAlta(dueno);
+      // El enlace se guarda ANTES de pintar: si el mostrador ya salió de la pantalla, el dueño quedó
+      // creado y el contrato que está a punto de escribirse tiene que ir a esa cuenta igual. Pintar
+      // campos que ya no existen sí se evita.
+      duenoSeleccionado = dueno;
+      if (sigoVigente()) elegirDueno(dueno);
+    } catch {
+      // A propósito en silencio: ver arriba.
+    }
+  }
+
   // ---------- Guardar el contrato ----------
 
   async function guardar(ev) {
@@ -2138,6 +2182,9 @@ export async function pintarSacarCarro(contenedor, parametroRuta, {
       // y que se quede así (23 de octubre de 2026, §8b punto 18). Si algún día dejan de coincidir no hay aviso; el riesgo
       // está escrito en `siguienteNumeroContrato` (datos.js).
       if (!numeroContrato) numeroContrato = await acunarNumeroDeContrato();
+      // Antes de leer el formulario: si deja al dueño dado de alta, `leerFormulario` ya lo encuentra
+      // escogido y el contrato sale enlazado a su cuenta en vez de llevar el nombre suelto.
+      if (ajeno && !duenoSeleccionado) await darDeAltaAlDuenoTecleado();
       const base = construirContrato(leerFormulario(numeroContrato));
       // Tarea 9, Regla 1: el anticipo YA PAGADO de la reservación de origen
       // se agrega como un pago de verdad, por agregarPago (datos.js) — nunca

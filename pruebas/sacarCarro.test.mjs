@@ -1890,6 +1890,8 @@ async function pantallaDeSacar({
   empleados = Object.values(EMPLEADOS).filter((e) => e.porcentajeComision > 0),
   clientes = CLIENTES_DE_LA_SESION,
   duenos = [],
+  // La lectura de dueños caída: con ella no se da de alta a nadie, porque no se puede saber si ya existe.
+  falloDuenos = false,
   guardarElContrato,
   acunarIdDeContrato,
   acunarNumeroDeContrato,
@@ -1928,7 +1930,7 @@ async function pantallaDeSacar({
     traerAjustes: () => (ajustesQueTardan ? ajustesRetenidos : Promise.resolve({ porcentajeTarjeta: 9 })),
     traerEmpleados: async () => LECTURA_OK(empleados),
     listaClientes: listaDeMentira(clientes),
-    listaDuenos: listaDeMentira(duenos),
+    listaDuenos: listaDeMentira(duenos, { fallo: falloDuenos }),
     guardarElContrato: guardarElContrato ?? (async (contrato, extra) => {
       guardados.push({ contrato, extra });
       return { ...contrato, numero: contrato.numero ?? 41 };
@@ -2635,4 +2637,76 @@ test('sacar: si el alta del dueño FALLA, no se da por escogido a nadie', async 
   await new Promise((ok) => { setTimeout(ok, 0); });
   assert.equal(p.buscar('#sc-dueno-elegido').hidden, true, 'no queda escogido alguien que no se guardó');
   assert.ok(p.dichos.some((d) => d.tipo === 'error'));
+});
+
+// ---------------------------------------------------------------------------------------------------
+// El dueño TECLEADO se da de alta solo al guardar
+// ---------------------------------------------------------------------------------------------------
+// Decisión del dueño del 4 de diciembre de 2026: escribir el nombre ahí y guardar tiene que dejar la
+// cuenta creada y el contrato enlazado a ella. Antes el nombre quedaba como texto suelto y había que
+// enlazarlo a mano en Dinero, uno por uno. Al GUARDAR, no mientras escribe: una búsqueda a medias no
+// puede dejar un dueño basura registrado. La regla de a quién enlazar y a quién crear vive en
+// nucleo/dueno.js (duenoQueFaltaRegistrar) y se prueba ahí; esto es el cable.
+
+async function salidaDeCarroAjenoGuardada(opciones, escrito) {
+  const p = await listaParaGuardar(opciones);
+  p.marcar('#sc-ajeno');
+  p.buscar('#sc-ajeno-placas').value = 'P-555EEE';
+  for (const [id, valor] of Object.entries(escrito)) p.buscar(`#${id}`).value = valor;
+  p.lanzar('submit', '#sc-form');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  return p;
+}
+
+test('sacar: el dueño que se TECLEA queda dado de alta, y el contrato sale enlazado a él', async () => {
+  const p = await salidaDeCarroAjenoGuardada({ ruta: '' }, { 'sc-dueno-buscar': 'chapins' });
+  assert.equal(p.duenosGuardados.length, 1, `se dio de alta al dueño (dichos: ${JSON.stringify(p.dichos)})`);
+  assert.equal(p.duenosGuardados[0].nombre, 'chapins');
+  assert.equal(p.guardados.length, 1, 'y se guardó el contrato');
+  const c = p.guardados[0].contrato;
+  assert.ok(c.duenoId, `el contrato lleva el id del dueño nuevo (lleva ${JSON.stringify(c.duenoId)})`);
+  assert.equal(c.duenoId, p.duenosGuardados[0].id, 'el del que se acaba de crear');
+  assert.match(String(c.carroAjeno?.dueno), /chapins/, 'y su nombre como se vio ese día');
+});
+
+test('sacar: si ese nombre YA está registrado, el contrato se enlaza a esa cuenta sin crear otra', async () => {
+  // Dos cuentas para la misma persona le parten en dos el subarriendo que se le debe.
+  const mario = { id: 'd1', nombre: 'Mario López' };
+  const p = await salidaDeCarroAjenoGuardada({ ruta: '', duenos: [mario] }, { 'sc-dueno-buscar': 'MARIO LOPEZ' });
+  assert.deepEqual(p.duenosGuardados, [], 'no se creó ninguna cuenta nueva');
+  assert.equal(p.guardados[0].contrato.duenoId, 'd1', 'el contrato va a la cuenta que ya existía');
+});
+
+test('sacar: si el alta del dueño FALLA, la salida se guarda igual con el nombre como texto', async () => {
+  // La regla que no se negocia: esto nunca le traba una salida con el cliente enfrente. El nombre no se
+  // pierde —se guarda como antes— y en Dinero lo podrá enlazar a mano, que es lo que hacía hasta hoy.
+  const p = await salidaDeCarroAjenoGuardada(
+    { ruta: '', guardarElDueno: async () => { throw new Error('sin internet'); } },
+    { 'sc-dueno-buscar': 'chapins' },
+  );
+  assert.equal(p.guardados.length, 1, `el contrato se guardó de todos modos (dichos: ${JSON.stringify(p.dichos)})`);
+  assert.equal(p.guardados[0].contrato.duenoId, null, 'sin enlazar a nadie');
+  assert.match(String(p.guardados[0].contrato.carroAjeno?.dueno), /chapins/, 'pero el nombre NO se pierde');
+  assert.equal(p.impresiones.length, 1, 'y lo lleva a imprimir, como cualquier salida');
+});
+
+test('sacar: si la lista de dueños no se pudo leer, no se da de alta a nadie', async () => {
+  const p = await salidaDeCarroAjenoGuardada({ ruta: '', falloDuenos: true }, { 'sc-dueno-buscar': 'chapins' });
+  assert.deepEqual(p.duenosGuardados, [], 'no se adivina: podría estar ya registrado');
+  assert.equal(p.guardados.length, 1, 'y la salida se guarda igual');
+  assert.match(String(p.guardados[0].contrato.carroAjeno?.dueno), /chapins/);
+});
+
+test('sacar: un carro de la flota propia no da de alta a ningún dueño', async () => {
+  // El campo del dueño solo existe para los subarrendados. Un nombre que quedó escrito ahí de una vuelta
+  // anterior no puede crear una cuenta cuando el carro es suyo.
+  const p = await listaParaGuardar({ ruta: 'v1' });
+  p.buscar('#sc-dueno-buscar').value = 'chapins';
+  p.lanzar('submit', '#sc-form');
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  await new Promise((ok) => { setTimeout(ok, 0); });
+  assert.deepEqual(p.duenosGuardados, [], 'no se dio de alta a nadie');
+  assert.equal(p.guardados.length, 1, `y la salida se guardó (dichos: ${JSON.stringify(p.dichos)})`);
+  assert.equal(p.guardados[0].contrato.duenoId, null);
 });
