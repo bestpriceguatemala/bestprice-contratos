@@ -43,7 +43,7 @@ import { lineasSalida, conKmSalidaNormalizado } from '../nucleo/contrato.js';
 import { nombresResueltos } from '../nucleo/cliente.js';
 import { q } from '../nucleo/dinero.js';
 import {
-  CAMPOS, ESCALA_EXCEL, ORIGEN_MM, PAPEL, HOJA_MM, cajaDeRango, campoPorId, fechaParaPapel, acomodoDeTexto,
+  CAMPOS, ESCALA_EXCEL, ESTIRADO_DE_FILAS, ORIGEN_MM, PAPEL, HOJA_MM, cajaDeRango, campoPorId, fechaParaPapel, acomodoDeTexto,
   transformacionCss, textoDeCalibracion, aplicarTecla, calibracionActiva, guardarCalibracion,
   leerCalibraciones, CALIBRACION_DE_FABRICA, calibracionValida, camposQueSeImprimen, camposQueSePuedenDejarEnBlanco, TARIFAS_DEL_PAPEL, PASOS, camposFueraDelPapel, papelDe, PAPELES,
 } from '../nucleo/hojaContrato.js';
@@ -351,7 +351,7 @@ const mm = (n) => `${Math.round(n * 1000) / 1000}mm`;
 function estiloDeCaja(campo) {
   const caja = cajaDeRango(campo.rango);
   return `left:${mm(ORIGEN_MM.x + caja.x)};top:${mm(ORIGEN_MM.y + caja.y)};width:${mm(caja.ancho)};height:${mm(caja.alto)};`
-    + `font-size:${Math.round(campo.pt * ESCALA_EXCEL * 1000) / 1000}pt;`;
+    + `font-size:${Math.round(campo.pt * ESCALA_EXCEL * ESTIRADO_DE_FILAS * 1000) / 1000}pt;`;
 }
 
 // Los campos de fecha con espacios entre sus partes (los espacios caen en las casillas DD / MM / AAAA del papel) y los

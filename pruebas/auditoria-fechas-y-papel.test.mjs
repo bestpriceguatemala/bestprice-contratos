@@ -106,6 +106,8 @@ test('un texto largo que cabe BAJANDO de renglón no se avisa como «se sale»; 
   // `ajusta: true` -> `false` en estos campos: el texto dejaba de bajar de renglón y se avisaba de más (o, al revés, el papel
   // imprimía un nombre largo fuera de su casilla sin que el aviso lo dijera). Cada par es: un largo que cabe en dos o más
   // renglones, y uno que no cabe ni así.
+  // Los topes cambiaron el 4 de diciembre de 2026 con ESTIRADO_DE_FILAS: la letra creció 16 % (gasta más ancho)
+  // y la casilla también (caben más renglones). Son los medidos con la geometría de hoy.
   const casos = [
     ['facturarNombre', 70, 180], ['direccion', 100, 190], ['documentoExtendidoEn', 22, 40], ['conductorNombre', 60, 150],
     ['conductorLicencia', 30, 56], ['cartaPoderDestino', 35, 75], ['tarjeta1Autorizacion', 22, 45],
@@ -116,11 +118,11 @@ test('un texto largo que cabe BAJANDO de renglón no se avisa como «se sale»; 
     assert.equal(textoSeSale(campoPorId(id), '   '), false, `${id}: en blanco no se sale`);
   }
   // Justo pasada la capacidad de la caja el aviso salta (un renglón a medias también ocupa su renglón).
-  assert.equal(textoSeSale(campoPorId('direccion'), 'x'.repeat(130)), false);
-  assert.equal(textoSeSale(campoPorId('direccion'), 'x'.repeat(138)), true);
-  assert.equal(textoSeSale(campoPorId('facturarNombre'), 'x'.repeat(125)), false);
-  assert.equal(textoSeSale(campoPorId('facturarNombre'), 'x'.repeat(134)), true);
-  assert.equal(textoSeSale(campoPorId('conductorNombre'), 'x'.repeat(114)), true);
+  assert.equal(textoSeSale(campoPorId('direccion'), 'x'.repeat(116)), false);
+  assert.equal(textoSeSale(campoPorId('direccion'), 'x'.repeat(117)), true);
+  assert.equal(textoSeSale(campoPorId('facturarNombre'), 'x'.repeat(112)), false);
+  assert.equal(textoSeSale(campoPorId('facturarNombre'), 'x'.repeat(113)), true);
+  assert.equal(textoSeSale(campoPorId('conductorNombre'), 'x'.repeat(96)), true);
 });
 
 test('la hoja de fábrica cabe en la carta; corrida a la izquierda, a la derecha o hacia arriba se salen casillas', () => {

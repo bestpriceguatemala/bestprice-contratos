@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  PAPEL, ESCALA_EXCEL, MM_POR_UNIDAD, ORIGEN_MM, ANCHOS, ALTOS, HOJA_UNIDADES, HOJA_MM, CAMPOS,
+  PAPEL, ESCALA_EXCEL, MM_POR_UNIDAD, MM_POR_UNIDAD_FILA, ESTIRADO_DE_FILAS, ORIGEN_MM, ANCHOS, ALTOS, HOJA_UNIDADES, HOJA_MM, CAMPOS,
   cajaDeRango, campoPorId, camposQueSeImprimen, fechaParaPapel, textoSeSale, huecosDeLado, acomodoDeTexto,
   ESCALA_QUE_CABE, CALIBRACION_DE_FABRICA, LIMITES, PASOS, calibracionValida, limitar, aplicarTecla,
   cajaEnPapel, transformacionCss, textoDeCalibracion, TARIFAS_DEL_PAPEL, camposFueraDelPapel, PAPELES, PAPEL_POR_OMISION, papelDe,
@@ -81,10 +81,11 @@ test('el papel es la carta: 8.5 × 11 pulgadas', () => {
   cerca(PAPEL.altoMm, 11 * 25.4, 0.001);
 });
 
-test('la hoja entera mide 797 × 749 unidades: 250 × 235 mm, más de lo que cabe en una carta', () => {
+test('la hoja entera mide 797 × 749 unidades: 250 mm de ancho (más de lo que cabe en una carta) y 274 de alto', () => {
   assert.deepEqual(HOJA_UNIDADES, { ancho: 797, alto: 749 });
   cerca(HOJA_MM.ancho, 250.24, 0.01, 'ancho');
-  cerca(HOJA_MM.alto, 235.17, 0.01, 'alto');
+  // El alto lleva ESTIRADO_DE_FILAS: 749 unidades de fila son 274 mm, no los 235 que daría la cuadrícula cruda.
+  cerca(HOJA_MM.alto, 273.9, 0.01, 'alto');
   // Es el hallazgo que decide todo lo demás: a tamaño de Excel el ancho no cabe en la carta entre los márgenes que él puso.
   assert.ok(HOJA_MM.ancho > PAPEL.anchoMm - ORIGEN_MM.x - 5);
 });
@@ -94,7 +95,9 @@ test('la hoja entera mide 797 × 749 unidades: 250 × 235 mm, más de lo que cab
 // ---------------------------------------------------------------------------
 
 test('cajaDeRango: una celda sola', () => {
-  assert.deepEqual(cajaDeRango('A1'), { x: 0, y: 0, ancho: 10.36, alto: 3.77 });
+  // El alto NO sale de los mismos milímetros que el ancho: las filas van estiradas por ESTIRADO_DE_FILAS,
+  // medido contra su formulario (ver hojaContrato.js). 12 unidades de fila son 4.39 mm, no 3.77.
+  assert.deepEqual(cajaDeRango('A1'), { x: 0, y: 0, ancho: 10.36, alto: 4.39 });
   // Z60: la última; su borde derecho y su borde de abajo son los de la hoja entera.
   const z60 = cajaDeRango('Z60');
   cerca(z60.x + z60.ancho, HOJA_MM.ancho, 0.01, 'borde derecho de Z60');
@@ -107,9 +110,9 @@ test('cajaDeRango: un rango combinado', () => {
   const n4q5 = cajaDeRango('N4:Q5');
   cerca(n4q5.x, 386 * 0.314, 0.06);
   cerca(n4q5.ancho, (494 - 386) * 0.314, 0.06);
-  cerca(n4q5.y, 43 * 0.314, 0.03);
-  cerca(n4q5.alto, 32 * 0.314, 0.03);
-  assert.deepEqual(n4q5, { x: 121.19, y: 13.5, ancho: 33.91, alto: 10.05 });
+  cerca(n4q5.y, 43 * MM_POR_UNIDAD_FILA, 0.03);
+  cerca(n4q5.alto, 32 * MM_POR_UNIDAD_FILA, 0.03);
+  assert.deepEqual(n4q5, { x: 121.19, y: 15.72, ancho: 33.91, alto: 11.7 });
 });
 
 test('cajaDeRango: un rango que cruza la columna oculta M no la cuenta', () => {
@@ -152,17 +155,24 @@ test('cajaDeRango: lo que no es un rango lanza con un mensaje en español', () =
 test('cada campo cae donde Excel recorta su texto (62 celdas medidas en el PDF)', () => {
   // Excel recorta el texto a su casilla, una unidad adentro por la izquierda y por arriba (el grosor de la línea).
   // El borde derecho y el de abajo coinciden con los de la casilla. Estos recortes salen del PDF, no de este código.
+  //
+  // A LO ALTO la comparación se deshace el ESTIRADO_DE_FILAS antes de comparar: desde el 4 de diciembre de 2026
+  // `cajaDeRango` ya no devuelve la geometría del PDF de Excel, sino la del FORMULARIO (las columnas del Excel y
+  // las filas del papel, que son 16 % más altas). Quitando el estirado tiene que volver a ser, al milímetro, la
+  // que se midió en el PDF: así esta prueba sigue cuidando que la cuadrícula no se toque por descuido.
   const u = MM_POR_UNIDAD;
   let comparados = 0;
   for (const campo of CAMPOS) {
     const medido = textoMedido[campo.rango.split(':')[0]];
     if (!medido) continue; // los textos fijos de Excel no son fórmulas y no se marcaron en el PDF
     const caja = cajaDeRango(campo.rango);
+    const cajaY = caja.y / ESTIRADO_DE_FILAS;
+    const cajaAlto = caja.alto / ESTIRADO_DE_FILAS;
     const m = medido.casillaMm;
     cerca(m.x - caja.x, u, 0.05, `${campo.id}: borde izquierdo`);
-    cerca(m.y - caja.y, u, 0.05, `${campo.id}: borde de arriba`);
+    cerca(m.y - cajaY, u, 0.05, `${campo.id}: borde de arriba`);
     cerca((m.x + m.ancho) - (caja.x + caja.ancho), 0, 0.05, `${campo.id}: borde derecho`);
-    cerca((m.y + m.alto) - (caja.y + caja.alto), 0, 0.05, `${campo.id}: borde de abajo`);
+    cerca((m.y + m.alto) - (cajaY + cajaAlto), 0, 0.05, `${campo.id}: borde de abajo`);
     comparados += 1;
   }
   assert.ok(comparados >= 60, `solo se compararon ${comparados} campos`);
@@ -462,14 +472,16 @@ test('la autorización de la tarjeta 1 es la única casilla DERIVADA: su posici�
 test('la autorización de la tarjeta 1 va en la celda combinada vacía de Excel, pegada al monto autorizado y al ras de la de la tarjeta 2', () => {
   const caja = cajaDeRango(campoPorId('tarjeta1Autorizacion').rango);
   assert.equal(campoPorId('tarjeta1Autorizacion').rango, 'M29:P31');
-  assert.deepEqual(caja, { x: 121.19, y: 131.24, ancho: 21.04, alto: 12.56 });
+  assert.deepEqual(caja, { x: 121.19, y: 152.86, ancho: 21.04, alto: 14.63 });
   const monto = cajaDeRango(campoPorId('tarjeta1Monto').rango);
   cerca(caja.x + caja.ancho, monto.x, 0.02, 'termina donde empieza el monto autorizado');
   cerca(caja.y, monto.y, 0.001, 'en el mismo renglón del monto');
   cerca(caja.alto, monto.alto, 0.001);
   const aut2 = cajaDeRango(campoPorId('tarjeta2Autorizacion').rango);
   cerca(caja.x, aut2.x, 0.001, 'al ras de la autorización de la tarjeta 2, que sí está medida');
-  assert.ok(caja.y + caja.alto <= aut2.y + 0.001, 'arriba de la de la tarjeta 2');
+  // 0.02 mm de holgura: `cajaDeRango` redondea a centésimas, y con el estirado de filas los dos bordes caen en
+  // 167.49 y 167.48. Es el redondeo, no un traslape: dos centésimas de milímetro no existen en papel.
+  assert.ok(caja.y + caja.alto <= aut2.y + 0.02, 'arriba de la de la tarjeta 2');
   // y la columna M está oculta y vale 0: por eso el rango no es «M29» a secas
   assert.throws(() => cajaDeRango('M29'), /vacío/);
   // tiene la letra y la alineación de la autorización de la tarjeta 2 (que es lo que se derivó)
@@ -559,18 +571,19 @@ test('textoSeSale: vacío, en blanco o ausente nunca se sale', () => {
 });
 
 test('textoSeSale: sin ajuste, se sale cuando el largo pasa del ancho útil', () => {
+  // Desde el estirado de filas la letra es 16 % más grande, así que caben menos letras en el mismo ancho.
   assert.equal(textoSeSale(sinAjuste, 'P-234IFN'), false);
-  assert.equal(textoSeSale(sinAjuste, 'A'.repeat(15)), false);
-  assert.equal(textoSeSale(sinAjuste, 'A'.repeat(16)), true);
+  assert.equal(textoSeSale(sinAjuste, 'A'.repeat(13)), false);
+  assert.equal(textoSeSale(sinAjuste, 'A'.repeat(14)), true);
 });
 
 test('textoSeSale: con ajuste baja de renglón y solo se sale si no caben los renglones de alto', () => {
-  assert.equal(textoSeSale(conAjuste, 'x'.repeat(80)), false, 'un renglón cabe');
-  assert.equal(textoSeSale(conAjuste, 'x'.repeat(150)), true, 'dos renglones no caben en 5 mm de alto');
+  assert.equal(textoSeSale(conAjuste, 'x'.repeat(60)), false, 'un renglón cabe');
+  assert.equal(textoSeSale(conAjuste, 'x'.repeat(150)), true, 'dos renglones no caben en el alto de la casilla');
 });
 
 test('textoSeSale: Arial Narrow gasta menos ancho que Arial', () => {
-  const texto = 'A'.repeat(18);
+  const texto = 'A'.repeat(15);
   assert.equal(textoSeSale({ ...sinAjuste, fuente: 'arial' }, texto), true);
   assert.equal(textoSeSale({ ...sinAjuste, fuente: 'narrow' }, texto), false);
 });
@@ -707,7 +720,7 @@ test('ESCALA_QUE_CABE es la más grande, en centésimas, con la que la hoja cabe
   assert.equal(caben(ESCALA_QUE_CABE + 0.01), false, 'una centésima más ya no cabe');
   // Desde el 4 de diciembre de 2026 la de fábrica NO es un valor inventado para que quepa: son las medidas de
   // las fotos del formulario del dueño (ver el comentario en hojaContrato.js). Por eso ya no vale ESCALA_QUE_CABE.
-  assert.deepEqual({ ...CALIBRACION_DE_FABRICA }, { dx: -9.2, dy: 2.9, escala: 0.795 });
+  assert.deepEqual({ ...CALIBRACION_DE_FABRICA }, { dx: -9.2, dy: 22.1, escala: 0.795 });
   assert.ok(CALIBRACION_DE_FABRICA.escala > ESCALA_QUE_CABE, 'lo medido es más grande que lo que se suponía');
   assert.ok(Object.isFrozen(CALIBRACION_DE_FABRICA), 'nadie puede cambiar la de fábrica por descuido');
   assert.ok(calibracionValida(CALIBRACION_DE_FABRICA));

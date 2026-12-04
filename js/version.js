@@ -7,7 +7,7 @@
 // calcula y dice qué pegar aquí y en version.txt. Escrita a mano se olvidaba: entre el 23 de noviembre y el
 // 4 de diciembre de 2026 no se subió ni una vez, y la computadora del mostrador estuvo once días corriendo
 // el programa viejo sin que nadie se enterara.
-const VERSION = '9aedb2b7a68c';
+const VERSION = 'ec05c82e632b';
 
 /** Recarga los archivos CSS y JS sin usar caché, luego recarga la página. */
 async function recargarConVersionNueva() {

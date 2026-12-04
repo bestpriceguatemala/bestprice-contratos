@@ -52,6 +52,27 @@ export const ESCALA_EXCEL = 0.89;
 export const MM_POR_UNIDAD = (ESCALA_EXCEL * 25.4) / 72;
 
 /**
+ * Cuánto más altas son las filas del FORMULARIO que las que dice la cuadrícula del Excel.
+ *
+ * Medido el 4 de diciembre de 2026 contra un contrato impreso sobre su formulario: se emparejaron, casilla por
+ * casilla, lo que el sistema dibujó y el renglón del papel donde debía caer (NIT, los dos apellidos, los dos
+ * nombres, nacionalidad y dirección), y la relación salió 1.1647 con un error de 1.6 mm. Se comprobó aparte en
+ * el bloque de la derecha, de arriba abajo, hasta «PREPARADO POR (CODIGO)» al pie de la hoja: 3.7 mm.
+ *
+ * Por qué pasa: los ANCHOS del Excel vienen en una unidad y los ALTOS en otra —el archivo guarda las columnas en
+ * píxeles de pantalla y las filas en puntos—, y la cuadrícula medida las trató igual. A lo ancho eso no se nota
+ * porque la escala lo absorbe; a lo alto dejaba la hoja 16 % más corta de lo que pide el papel, y por eso el pie
+ * del contrato caía muy por encima de sus casillas.
+ *
+ * Esto NO deforma la letra: el tamaño de la letra es un número solo (ver `medidaDeTexto` y `estiloDeCaja`), y
+ * sube con el estirado porque la casilla que la contiene también subió.
+ */
+export const ESTIRADO_DE_FILAS = 1.1647;
+
+/** Los milímetros de UNA unidad de fila, que no son los de una de columna (ver ESTIRADO_DE_FILAS). */
+export const MM_POR_UNIDAD_FILA = MM_POR_UNIDAD * ESTIRADO_DE_FILAS;
+
+/**
  * Dónde cae la esquina de arriba a la izquierda de la hoja (borde de A1) en la carta, MEDIDO en el PDF de Excel. Los
  * márgenes guardados en el archivo son 18.0 y 19.0 mm; Excel deja la línea del borde en 17.90 y 18.52.
  */
@@ -96,7 +117,7 @@ export const HOJA_UNIDADES = {
 /** Lo que mide la hoja entera en milímetros, al tamaño que Excel la imprime. */
 export const HOJA_MM = {
   ancho: HOJA_UNIDADES.ancho * MM_POR_UNIDAD,
-  alto: HOJA_UNIDADES.alto * MM_POR_UNIDAD,
+  alto: HOJA_UNIDADES.alto * MM_POR_UNIDAD_FILA,
 };
 
 const redondear = (n) => Math.round(n * 100) / 100;
@@ -119,9 +140,9 @@ export function cajaDeRango(rango) {
   if (x1 <= x0 || y1 <= y0) throw new Error(`El rango ${rango} está vacío o al revés.`);
   return {
     x: redondear(x0 * MM_POR_UNIDAD),
-    y: redondear(y0 * MM_POR_UNIDAD),
+    y: redondear(y0 * MM_POR_UNIDAD_FILA),
     ancho: redondear((x1 - x0) * MM_POR_UNIDAD),
-    alto: redondear((y1 - y0) * MM_POR_UNIDAD),
+    alto: redondear((y1 - y0) * MM_POR_UNIDAD_FILA),
   };
 }
 
@@ -305,7 +326,7 @@ const PT_A_MM = 25.4 / 72;
 /** Lo que ocupa un texto en su casilla y el ancho que la casilla le deja, en milímetros. */
 function medidaDeTexto(campo, texto) {
   const caja = cajaDeRango(campo.rango);
-  const letraMm = campo.pt * ESCALA_EXCEL * PT_A_MM;
+  const letraMm = campo.pt * ESCALA_EXCEL * ESTIRADO_DE_FILAS * PT_A_MM;
   return {
     caja,
     letraMm,
@@ -465,7 +486,7 @@ export const ESCALA_QUE_CABE = Math.floor(((PAPEL.anchoMm - ORIGEN_MM.x - MARGEN
  * que la hoja cupiera a lo ancho, que imprimía todo un 23 % más chico y, por achicar también a lo alto, dejaba
  * el pie de la hoja 5 cm más arriba de donde iba. De ahí sus dos quejas: «más pequeña» y «todo muy arriba».
  */
-export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -9.2, dy: 2.9, escala: 0.795 });
+export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -9.2, dy: 22.1, escala: 0.795 });
 
 export const LIMITES = Object.freeze({
   dx: [-40, 40], dy: [-40, 40], escala: [0.5, 1.2],

@@ -19,7 +19,7 @@ import {
 } from '../js/pantallas/contratoImpreso.js';
 import { dejarTraspaso, tomarTraspaso, olvidarTraspaso } from '../js/pantallas/traspasoDeTarjetas.js';
 import {
-  CAMPOS, ORIGEN_MM, PAPEL, ESCALA_EXCEL, cajaDeRango, campoPorId, leerCalibraciones, calibracionActiva, CALIBRACION_DE_FABRICA,
+  CAMPOS, ORIGEN_MM, PAPEL, ESCALA_EXCEL, ESTIRADO_DE_FILAS, cajaDeRango, campoPorId, leerCalibraciones, calibracionActiva, CALIBRACION_DE_FABRICA,
   CLAVE_DE_CALIBRACIONES, guardarCalibracion, PASOS, PAPELES, PAPEL_POR_OMISION, papelDe,
 } from '../js/nucleo/hojaContrato.js';
 import { construirContrato, irDespuesDeGuardar } from '../js/pantallas/sacarCarro.js';
@@ -604,7 +604,7 @@ test('una fecha que no es de calendario sale en blanco y la pantalla lo dice, nu
 
 test('un texto que no cabe se avisa solo si cae sobre otra casilla; si cae en hueco libre, no', () => {
   // El primer apellido tiene 60 mm de hueco a su derecha: un apellido larguísimo se sale hacia ahí y nadie lo avisa.
-  const apellido = armarContratoImpreso(entrada({ cliente: cliente({ apellidos: 'De la Cruz y Fernández de Córdoba y Montenegro' }) }));
+  const apellido = armarContratoImpreso(entrada({ cliente: cliente({ apellidos: 'De la Cruz y Fernández de Córdoba' }) }));
   assert.ok(!apellido.avisos.some((a) => /Primer apellido/.test(a)), apellido.avisos.join('\n'));
   // La nacionalidad tiene la fecha de nacimiento pegada a su derecha: ahí sí, porque serían dos datos uno encima del otro.
   const nacion = armarContratoImpreso(entrada({ cliente: cliente({ nacionalidad: 'N'.repeat(30) }) }));
@@ -743,7 +743,7 @@ test('la calibración es UN solo transform, el del lienzo: ningún campo tiene e
   const hoja = html();
   assert.equal((hoja.match(/transform:/g) || []).length, 1, 'un solo transform en toda la hoja');
   assert.equal((hoja.match(/transform-origin:/g) || []).length, 1);
-  assert.match(hoja, /<div class="hc-lienzo" style="transform-origin:17\.9mm 18\.52mm;transform:translate\(-9\.2mm, 2\.9mm\) scale\(0\.795\);">/);
+  assert.match(hoja, /<div class="hc-lienzo" style="transform-origin:17\.9mm 18\.52mm;transform:translate\(-9\.2mm, 22\.1mm\) scale\(0\.795\);">/);
   const campos = hoja.match(/<div class="hc-campo[^>]*>/g);
   assert.ok(campos.length > 20);
   assert.ok(campos.every((c) => !/transform|translate|scale/.test(c)), 'un campo trae su propio corrimiento');
@@ -757,7 +757,7 @@ test('la calibración recibida es la que se escribe en el transform', () => {
   assert.ok(html().includes(`scale(${CALIBRACION_DE_FABRICA.escala})`));
 });
 
-test('cada campo cae en su caja de la tabla (más el origen de la hoja en la carta), con la letra de Excel por 0.89', () => {
+test('cada campo cae en su caja de la tabla (más el origen de la hoja en la carta), con la letra de Excel por 0.89 y el estirado de filas', () => {
   const hoja = html();
   for (const id of ['carroPlacas', 'fechaSalida', 'nombre1', 'tarjeta1Banco', 'empleadoCodigo', 'seguroTerceros', 'documentoExpira']) {
     const campo = campoPorId(id);
@@ -770,7 +770,7 @@ test('cada campo cae en su caja de la tabla (más el origen de la hoja en la car
     assert.ok(Math.abs(mm('width') - caja.ancho) < 0.002, `${id}: ancho`);
     assert.ok(Math.abs(mm('height') - caja.alto) < 0.002, `${id}: alto`);
     assert.ok(css['font-size'].endsWith('pt'));
-    assert.ok(Math.abs(Number.parseFloat(css['font-size']) - campo.pt * ESCALA_EXCEL) < 0.002, `${id}: tamaño de letra`);
+    assert.ok(Math.abs(Number.parseFloat(css['font-size']) - campo.pt * ESCALA_EXCEL * ESTIRADO_DE_FILAS) < 0.002, `${id}: tamaño de letra`);
   }
 });
 
@@ -822,7 +822,7 @@ test('los textos fijos llevan sus espacios de Excel tal cual: dos en «TARJETA 1
   const iva = estiloDe(hoja, 'deducibleIva');
   const caja = cajaDeRango('Y36:Y37');
   assert.ok(Math.abs(Number.parseFloat(iva.css.left) - (ORIGEN_MM.x + caja.x)) < 0.002);
-  assert.ok(Math.abs(Number.parseFloat(iva.css['font-size']) - 10 * ESCALA_EXCEL) < 0.002);
+  assert.ok(Math.abs(Number.parseFloat(iva.css['font-size']) - 10 * ESCALA_EXCEL * ESTIRADO_DE_FILAS) < 0.002);
 });
 
 test('cada campo lleva las clases de su fuente, su alineación y su ajuste', () => {
@@ -1213,7 +1213,7 @@ test('el selector de papel de la pantalla de calibrar: carta y oficio, se escoge
     // guardar: el papel viaja con el corrimiento y la escala
     c.nodo('#hc-nombre').oyentes.input({ target: { value: 'Larga' } });
     c.nodo('[data-accion="guardar"]').oyentes.click();
-    assert.deepEqual(leerCalibraciones(almacen).impresoras.Larga, { dx: -9.2, dy: 2.9, escala: 0.795, papel: 'oficio' });
+    assert.deepEqual(leerCalibraciones(almacen).impresoras.Larga, { dx: -9.2, dy: 22.1, escala: 0.795, papel: 'oficio' });
     assert.equal(calibracionActiva(almacen).cal.papel, 'oficio');
     // las flechas no pierden el papel
     nav.doc.keydown({ key: 'ArrowRight', target: { matches: () => false }, preventDefault() {} });
@@ -1618,7 +1618,7 @@ test('en la pantalla de calibrar las flechas, Shift, Ctrl y +/− mueven la hoja
     tecla('+');
     assert.equal(pantalla.cal().escala, inicial.escala + 0.005);
     // la hoja de prueba se volvió a dibujar con lo nuevo
-    assert.ok(c.vista().includes('translate(-13.7mm, 3mm)'));
+    assert.ok(c.vista().includes('translate(-13.7mm, 22.2mm)'));
     // una tecla ajena no se traga ni cambia nada
     const antes = { ...pantalla.cal() };
     assert.equal(tecla('a'), false);
@@ -1738,7 +1738,7 @@ test('la pantalla de calibrar empieza en la calibración de fábrica y dibuja la
   const pantalla = pintarCalibracion(c, { almacen: almacenEspia(), alVolver() {} });
   assert.deepEqual(pantalla.cal(), { ...CALIBRACION_DE_FABRICA });
   assert.ok(c.vista().includes('hoja-de-prueba'));
-  assert.match(c.nodo('[data-pieza="lectura"]').textContent, /^Ajuste: 9\.2 mm a la izquierda, 2\.9 mm hacia abajo, 79\.5 % del tamaño de Excel\.$/);
+  assert.match(c.nodo('[data-pieza="lectura"]').textContent, /^Ajuste: 9\.2 mm a la izquierda, 22\.1 mm hacia abajo, 79\.5 % del tamaño de Excel\.$/);
   for (const accion of ['imprimir-prueba', 'guardar', 'fabrica', 'volver']) assert.ok(c.innerHTML.includes(`data-accion="${accion}"`), accion);
 });
 
