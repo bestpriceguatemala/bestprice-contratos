@@ -3,7 +3,11 @@
 // minutos y también cuando el navegador vuelve a la pestaña después de estar
 // en otra ventana.
 
-const VERSION = '2026-11-23.2';
+// La versión NO se escribe a mano: sale del contenido de lo que se publica, y pruebas/version.test.mjs la
+// calcula y dice qué pegar aquí y en version.txt. Escrita a mano se olvidaba: entre el 23 de noviembre y el
+// 4 de diciembre de 2026 no se subió ni una vez, y la computadora del mostrador estuvo once días corriendo
+// el programa viejo sin que nadie se enterara.
+const VERSION = '9aedb2b7a68c';
 
 /** Recarga los archivos CSS y JS sin usar caché, luego recarga la página. */
 async function recargarConVersionNueva() {
