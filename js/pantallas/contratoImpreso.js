@@ -369,7 +369,7 @@ const mm = (n) => `${Math.round(n * 1000) / 1000}mm`;
 function estiloDeCaja(campo) {
   const caja = cajaDeRango(campo.rango);
   return `left:${mm(ORIGEN_MM.x + caja.x)};top:${mm(ORIGEN_MM.y + caja.y)};width:${mm(caja.ancho)};height:${mm(caja.alto)};`
-    + `font-size:${Math.round(campo.pt * ESCALA_EXCEL * ESTIRADO_DE_FILAS * 1000) / 1000}pt;`;
+    + `font-size:${Math.round(campo.pt * ESCALA_EXCEL * 1000) / 1000}pt;`;
 }
 
 // Los campos de fecha con espacios entre sus partes (los espacios caen en las casillas DD / MM / AAAA del papel) y los

@@ -109,8 +109,8 @@ test('un texto largo que cabe BAJANDO de renglón no se avisa como «se sale»; 
   // Los topes cambiaron el 4 de diciembre de 2026 con ESTIRADO_DE_FILAS: la letra creció 16 % (gasta más ancho)
   // y la casilla también (caben más renglones). Son los medidos con la geometría de hoy.
   const casos = [
-    ['facturarNombre', 70, 180], ['direccion', 100, 190], ['documentoExtendidoEn', 22, 40], ['conductorNombre', 60, 150],
-    ['conductorLicencia', 30, 56], ['cartaPoderDestino', 35, 75], ['tarjeta1Autorizacion', 22, 45],
+    ['facturarNombre', 70, 180], ['direccion', 90, 190], ['documentoExtendidoEn', 18, 40], ['conductorNombre', 60, 150],
+    ['conductorLicencia', 25, 56], ['cartaPoderDestino', 35, 75], ['tarjeta1Autorizacion', 20, 45],
   ];
   for (const [id, cabe, nocabe] of casos) {
     assert.equal(textoSeSale(campoPorId(id), 'x'.repeat(cabe)), false, `${id}: ${cabe} letras caben bajando de renglón`);
@@ -118,11 +118,11 @@ test('un texto largo que cabe BAJANDO de renglón no se avisa como «se sale»; 
     assert.equal(textoSeSale(campoPorId(id), '   '), false, `${id}: en blanco no se sale`);
   }
   // Justo pasada la capacidad de la caja el aviso salta (un renglón a medias también ocupa su renglón).
-  assert.equal(textoSeSale(campoPorId('direccion'), 'x'.repeat(116)), false);
-  assert.equal(textoSeSale(campoPorId('direccion'), 'x'.repeat(117)), true);
-  assert.equal(textoSeSale(campoPorId('facturarNombre'), 'x'.repeat(112)), false);
-  assert.equal(textoSeSale(campoPorId('facturarNombre'), 'x'.repeat(113)), true);
-  assert.equal(textoSeSale(campoPorId('conductorNombre'), 'x'.repeat(96)), true);
+  assert.equal(textoSeSale(campoPorId('direccion'), 'x'.repeat(101)), false);
+  assert.equal(textoSeSale(campoPorId('direccion'), 'x'.repeat(102)), true);
+  assert.equal(textoSeSale(campoPorId('facturarNombre'), 'x'.repeat(98)), false);
+  assert.equal(textoSeSale(campoPorId('facturarNombre'), 'x'.repeat(99)), true);
+  assert.equal(textoSeSale(campoPorId('conductorNombre'), 'x'.repeat(84)), true);
 });
 
 test('la hoja de fábrica cabe en la carta; corrida a la izquierda, a la derecha o hacia arriba se salen casillas', () => {

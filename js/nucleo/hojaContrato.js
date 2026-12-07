@@ -49,28 +49,34 @@ export const papelDe = (cal) => (cal && typeof cal.papel === 'string' && Object.
  * son 0.89 puntos en el papel. 25.4 / 72 pasa puntos a milímetros.
  */
 export const ESCALA_EXCEL = 0.89;
-export const MM_POR_UNIDAD = (ESCALA_EXCEL * 25.4) / 72;
 
 /**
- * Cuánto más altas son las filas del FORMULARIO que las que dice la cuadrícula del Excel.
+ * **Las dos unidades de Excel, que NO son la misma.** El archivo guarda el ancho de cada columna en PÍXELES de
+ * pantalla (96 por pulgada) y el alto de cada fila en PUNTOS (72 por pulgada). `ANCHOS` y `ALTOS` salen de ahí,
+ * y hasta el 7 de diciembre de 2026 los dos se convertían con la regla de los puntos.
  *
- * Medido el 4 de diciembre de 2026 contra un contrato impreso sobre su formulario: se emparejaron, casilla por
- * casilla, lo que el sistema dibujó y el renglón del papel donde debía caer (NIT, los dos apellidos, los dos
- * nombres, nacionalidad y dirección), y la relación salió 1.1647 con un error de 1.6 mm. Se comprobó aparte en
- * el bloque de la derecha, de arriba abajo, hasta «PREPARADO POR (CODIGO)» al pie de la hoja: 3.7 mm.
+ * Eso hacía la hoja un tercio más ancha de lo que es: 250 mm en vez de 187. Como 250 no cabe en un papel de
+ * 215.9, se la achicaba al 77 % y después al 79.5 % «para que cupiera», y de paso se achicaba a lo alto, que
+ * nunca sobró. Todo lo que él reportó —«más pequeña», «todo muy arriba», «cae en los cuadros que no son»— sale
+ * de aquí. Lo dijo él, con el papel en la mano: «la hoja nunca cambió de tamaño».
  *
- * Por qué pasa: los ANCHOS del Excel vienen en una unidad y los ALTOS en otra —el archivo guarda las columnas en
- * píxeles de pantalla y las filas en puntos—, y la cuadrícula medida las trató igual. A lo ancho eso no se nota
- * porque la escala lo absorbe; a lo alto dejaba la hoja 16 % más corta de lo que pide el papel, y por eso el pie
- * del contrato caía muy por encima de sus casillas.
- *
- * Esto NO deforma la letra: el tamaño de la letra es un número solo (ver `medidaDeTexto` y `estiloDeCaja`), y
- * sube con el estirado porque la casilla que la contiene también subió.
+ * Con cada unidad en su regla, la hoja mide 187.7 × 235.2 mm al tamaño que Excel imprime, y cabe entera.
  */
-export const ESTIRADO_DE_FILAS = 1.1647;
+export const MM_POR_UNIDAD = (ESCALA_EXCEL * 25.4) / 96;
 
-/** Los milímetros de UNA unidad de fila, que no son los de una de columna (ver ESTIRADO_DE_FILAS). */
-export const MM_POR_UNIDAD_FILA = MM_POR_UNIDAD * ESTIRADO_DE_FILAS;
+/**
+ * Cuántas veces vale una unidad de FILA lo que vale una de COLUMNA: 96/72, la razón entre los píxeles en que
+ * Excel guarda los anchos y los puntos en que guarda los altos (ver MM_POR_UNIDAD). No es un ajuste ni una
+ * medición: es una conversión de unidades, y por eso es un número exacto.
+ *
+ * El 4 de diciembre de 2026 esto decía 1.1647, ajustado a ojo contra una foto de un contrato impreso. Era la
+ * sombra de este mismo problema, vista desde el lado equivocado: en vez de arreglar el ancho, se estiraba el
+ * alto hasta que la proporción se pareciera.
+ */
+export const ESTIRADO_DE_FILAS = 96 / 72;
+
+/** Los milímetros de UNA unidad de fila: los altos vienen en puntos, no en píxeles (ver MM_POR_UNIDAD). */
+export const MM_POR_UNIDAD_FILA = (ESCALA_EXCEL * 25.4) / 72;
 
 /**
  * Dónde cae la esquina de arriba a la izquierda de la hoja (borde de A1) en la carta, MEDIDO en el PDF de Excel. Los
@@ -326,7 +332,7 @@ const PT_A_MM = 25.4 / 72;
 /** Lo que ocupa un texto en su casilla y el ancho que la casilla le deja, en milímetros. */
 function medidaDeTexto(campo, texto) {
   const caja = cajaDeRango(campo.rango);
-  const letraMm = campo.pt * ESCALA_EXCEL * ESTIRADO_DE_FILAS * PT_A_MM;
+  const letraMm = campo.pt * ESCALA_EXCEL * PT_A_MM;
   return {
     caja,
     letraMm,
@@ -498,7 +504,7 @@ export const ESCALA_QUE_CABE = Math.floor(((PAPEL.anchoMm - ORIGEN_MM.x - MARGEN
  * que habían dado las fotos: 8.70 mm medidos contra los 9 mm de su regla. Entre medio se probó dx = −1, por
  * entender mal un «hay que correr todo más para la derecha»; su regla lo corrigió.)
  */
-export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -8.9, dy: 26.5, escala: 0.795 });
+export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -8.9, dy: 26.5, escala: 1 });
 
 export const LIMITES = Object.freeze({
   dx: [-40, 40], dy: [-40, 40], escala: [0.5, 1.2],

@@ -431,9 +431,9 @@ test('«PREPARADO POR (CODIGO)» sale con el CÓDIGO que el contrato selló ese 
   const modelo = armarContratoImpreso(entrada());
   assert.equal(modelo.valores.empleadoCodigo, '6');
   assert.ok(!Object.values(modelo.valores).some((t) => /DENNIS/.test(t)), 'el nombre del empleado no sale en ninguna casilla');
-  // la casilla del papel mide 16 mm: un código cabe, y un nombre completo no cabría
+  // la casilla del papel mide 12 mm: un código cabe, y un nombre completo no cabría
   const ancho = cajaDeRango(campoPorId('empleadoCodigo').rango).ancho;
-  assert.ok(ancho > 16 && ancho < 16.5, `mide ${ancho} mm`);
+  assert.ok(ancho > 12 && ancho < 12.5, `mide ${ancho} mm`);
   assert.match(html(), /data-campo="empleadoCodigo"[^>]*><span class="hc-t">6<\/span>/);
   assert.ok(!html().includes('DENNIS'));
 });
@@ -751,7 +751,7 @@ test('la calibración es UN solo transform, el del lienzo: ningún campo tiene e
   const hoja = html();
   assert.equal((hoja.match(/transform:/g) || []).length, 1, 'un solo transform en toda la hoja');
   assert.equal((hoja.match(/transform-origin:/g) || []).length, 1);
-  assert.match(hoja, /<div class="hc-lienzo" style="transform-origin:17\.9mm 18\.52mm;transform:translate\(-8\.9mm, 26\.5mm\) scale\(0\.795\);">/);
+  assert.match(hoja, /<div class="hc-lienzo" style="transform-origin:17\.9mm 18\.52mm;transform:translate\(-8\.9mm, 26\.5mm\) scale\(1\);">/);
   const campos = hoja.match(/<div class="hc-campo[^>]*>/g);
   assert.ok(campos.length > 20);
   assert.ok(campos.every((c) => !/transform|translate|scale/.test(c)), 'un campo trae su propio corrimiento');
@@ -765,7 +765,7 @@ test('la calibración recibida es la que se escribe en el transform', () => {
   assert.ok(html().includes(`scale(${CALIBRACION_DE_FABRICA.escala})`));
 });
 
-test('cada campo cae en su caja de la tabla (más el origen de la hoja en la carta), con la letra de Excel por 0.89 y el estirado de filas', () => {
+test('cada campo cae en su caja de la tabla (más el origen de la hoja en la carta), con la letra de Excel por 0.89', () => {
   const hoja = html();
   for (const id of ['carroPlacas', 'fechaSalida', 'nombre1', 'tarjeta1Banco', 'empleadoCodigo', 'seguroTerceros', 'documentoExpira']) {
     const campo = campoPorId(id);
@@ -778,7 +778,7 @@ test('cada campo cae en su caja de la tabla (más el origen de la hoja en la car
     assert.ok(Math.abs(mm('width') - caja.ancho) < 0.002, `${id}: ancho`);
     assert.ok(Math.abs(mm('height') - caja.alto) < 0.002, `${id}: alto`);
     assert.ok(css['font-size'].endsWith('pt'));
-    assert.ok(Math.abs(Number.parseFloat(css['font-size']) - campo.pt * ESCALA_EXCEL * ESTIRADO_DE_FILAS) < 0.002, `${id}: tamaño de letra`);
+    assert.ok(Math.abs(Number.parseFloat(css['font-size']) - campo.pt * ESCALA_EXCEL) < 0.002, `${id}: tamaño de letra`);
   }
 });
 
@@ -832,7 +832,7 @@ test('los textos fijos llevan sus espacios de Excel tal cual: dos en «TARJETA 1
   const iva = estiloDe(hoja, 'deducibleIva');
   const caja = cajaDeRango('Y36:Y37');
   assert.ok(Math.abs(Number.parseFloat(iva.css.left) - (ORIGEN_MM.x + caja.x)) < 0.002);
-  assert.ok(Math.abs(Number.parseFloat(iva.css['font-size']) - 10 * ESCALA_EXCEL * ESTIRADO_DE_FILAS) < 0.002);
+  assert.ok(Math.abs(Number.parseFloat(iva.css['font-size']) - 10 * ESCALA_EXCEL) < 0.002);
 });
 
 test('cada campo lleva las clases de su fuente, su alineación y su ajuste', () => {
@@ -978,7 +978,7 @@ test('cuatro casillas con número, una en cada esquina, son con las que se compa
   const [uno, dos, tres, cuatro] = posiciones;
   assert.ok(uno.x < dos.x && tres.x < cuatro.x, '1 y 3 a la izquierda; 2 y 4 a la derecha');
   assert.ok(uno.y < tres.y && dos.y < cuatro.y, '1 y 2 arriba; 3 y 4 abajo');
-  assert.ok(cuatro.x > 150 && cuatro.y > 200, 'la 4 está lejos de la 1: de ella depende ver el tamaño');
+  assert.ok(cuatro.x > 110 && cuatro.y > 200, 'la 4 está lejos de la 1: de ella depende ver el tamaño');
   // ninguna otra caja va en grueso
   assert.equal((prueba.match(/hp-hito-caja/g) || []).length, 4);
   assert.equal((prueba.match(/class="hp-hito"/g) || []).length, 4);
@@ -1091,7 +1091,7 @@ test('pintarContratoImpreso dibuja la hoja con las tarjetas enmascaradas y engan
 
 test('una calibración que dejaría casillas fuera del papel se avisa en la pantalla de imprimir, con los nombres de las casillas', () => {
   const almacen = almacenEspia();
-  guardarCalibracion(almacen, 'Grande', { dx: 0, dy: 0, escala: 1 });
+  guardarCalibracion(almacen, 'Grande', { dx: 0, dy: 0, escala: 1.2 });
   const c = contenedorFalso();
   pintarContratoImpreso(c, entrada(), { almacen });
   assert.match(c.avisos(), /casillas se salen del oficio y se cortarían en el papel: [^<]*Hora de salida/);
@@ -1188,7 +1188,7 @@ test('la pantalla de imprimir con una impresora de oficio: la hoja del tamaño d
 
 test('en oficio sobra espacio abajo pero el ancho es el mismo: el aviso de «se salen» habla del oficio y solo por la derecha', () => {
   const almacen = almacenEspia();
-  guardarCalibracion(almacen, 'Larga', { dx: 0, dy: 40, escala: 0.8, papel: 'oficio' });
+  guardarCalibracion(almacen, 'Larga', { dx: 0, dy: 40, escala: 1.1, papel: 'oficio' });
   const c = contenedorFalso();
   pintarContratoImpreso(c, entrada(), { almacen });
   assert.match(c.avisos(), /casillas se salen del oficio y se cortarían en el papel: .*Hora de salida/);
@@ -1223,7 +1223,7 @@ test('el selector de papel de la pantalla de calibrar: carta y oficio, se escoge
     // guardar: el papel viaja con el corrimiento y la escala
     c.nodo('#hc-nombre').oyentes.input({ target: { value: 'Larga' } });
     c.nodo('[data-accion="guardar"]').oyentes.click();
-    assert.deepEqual(leerCalibraciones(almacen).impresoras.Larga, { dx: -8.9, dy: 26.5, escala: 0.795, papel: 'oficio' });
+    assert.deepEqual(leerCalibraciones(almacen).impresoras.Larga, { dx: -8.9, dy: 26.5, escala: 1, papel: 'oficio' });
     assert.equal(calibracionActiva(almacen).cal.papel, 'oficio');
     // las flechas no pierden el papel
     nav.doc.keydown({ key: 'ArrowRight', target: { matches: () => false }, preventDefault() {} });
@@ -1246,8 +1246,7 @@ test('en la pantalla de calibrar, el aviso de casillas fuera del papel habla del
     const pantalla = pintarCalibracion(c, { almacen: almacenEspia() });
     c.nodo('#hc-papel').oyentes.change({ target: { value: 'oficio' } });
     const tecla = (key, extra = {}) => nav.doc.keydown({ key, target: { matches: () => false }, preventDefault() {}, ...extra });
-    tecla('+', { ctrlKey: true });
-    tecla('+', { ctrlKey: true });
+    for (let i = 0; i < 3; i++) tecla('+', { ctrlKey: true });
     assert.equal(pantalla.cal().papel, 'oficio');
     assert.match(c.nodo('[data-pieza="lectura"]').textContent, /casillas se salen del oficio y se cortarían en el papel/);
     c.nodo('#hc-papel').oyentes.change({ target: { value: 'carta' } });
@@ -1748,7 +1747,7 @@ test('la pantalla de calibrar empieza en la calibración de fábrica y dibuja la
   const pantalla = pintarCalibracion(c, { almacen: almacenEspia(), alVolver() {} });
   assert.deepEqual(pantalla.cal(), { ...CALIBRACION_DE_FABRICA });
   assert.ok(c.vista().includes('hoja-de-prueba'));
-  assert.match(c.nodo('[data-pieza="lectura"]').textContent, /^Ajuste: 8\.9 mm a la izquierda, 26\.5 mm hacia abajo, 79\.5 % del tamaño de Excel\.$/);
+  assert.match(c.nodo('[data-pieza="lectura"]').textContent, /^Ajuste: 8\.9 mm a la izquierda, 26\.5 mm hacia abajo, 100\.0 % del tamaño de Excel\.$/);
   for (const accion of ['imprimir-prueba', 'guardar', 'fabrica', 'volver']) assert.ok(c.innerHTML.includes(`data-accion="${accion}"`), accion);
 });
 
@@ -1776,12 +1775,10 @@ test('en la pantalla de calibrar, un ajuste que deja casillas fuera del papel lo
     assert.ok(!/se salen del oficio/.test(c.nodo('[data-pieza="lectura"]').textContent));
     // + con Ctrl: 0.05 de golpe, hasta pasarse de lo que cabe
     const tecla = (key, extra = {}) => nav.doc.keydown({ key, target: { matches: () => false }, preventDefault() {}, ...extra });
-    tecla('+', { ctrlKey: true });
-    tecla('+', { ctrlKey: true });
+    for (let i = 0; i < 3; i++) tecla('+', { ctrlKey: true });
     assert.ok(pantalla.cal().escala > CALIBRACION_DE_FABRICA.escala);
     assert.match(c.nodo('[data-pieza="lectura"]').textContent, /casillas se salen del oficio y se cortarían en el papel: .*Achica la hoja/);
-    tecla('-', { ctrlKey: true });
-    tecla('-', { ctrlKey: true });
+    for (let i = 0; i < 3; i++) tecla('-', { ctrlKey: true });
     assert.ok(!/se salen del oficio/.test(c.nodo('[data-pieza="lectura"]').textContent), 'de vuelta a lo que cabe, el aviso se va');
   } finally {
     nav.restaurar();
@@ -1946,7 +1943,7 @@ test('la hoja de estilos: la página es la carta sin margen, la hoja ocupa la ca
   assert.match(bloqueDesde(css, css.indexOf('\n.hc-t {')), /white-space:\s*nowrap;/);
   assert.match(bloqueDesde(css, css.indexOf('\n.hc-ajusta .hc-t {')), /white-space:\s*normal;/);
   assert.match(bloqueDesde(css, css.indexOf('\n.hc-pre .hc-t {')), /white-space:\s*pre;/);
-  assert.match(bloqueDesde(css, css.indexOf('\n.hc-t.hc-contable {')), /display:\s*flex;\s*justify-content:\s*space-between;\s*width:\s*100%;\s*box-sizing:\s*border-box;\s*padding:\s*0 1\.26mm 0 1\.55mm;/);
+  assert.match(bloqueDesde(css, css.indexOf('\n.hc-t.hc-contable {')), /display:\s*flex;\s*justify-content:\s*space-between;\s*width:\s*100%;\s*box-sizing:\s*border-box;\s*padding:\s*0 0\.945mm 0 1\.163mm;/);
   assert.match(bloqueDesde(css, css.indexOf('\n.hc-contable .hc-n {')), /margin-left:\s*auto;/);
 
   // al imprimir

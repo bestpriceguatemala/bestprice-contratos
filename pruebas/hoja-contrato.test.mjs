@@ -43,9 +43,13 @@ test('ANCHOS y ALTOS son exactamente los de analisis/imp-contrato/cuadricula.jso
 test('la escala, el origen y los milímetros por unidad son los medidos', () => {
   assert.equal(ESCALA_EXCEL, cuadricula.escala);
   assert.deepEqual(ORIGEN_MM, cuadricula.origenPapelMm);
-  cerca(MM_POR_UNIDAD, cuadricula.mmPorUnidad, 0.00001, 'mm por unidad');
-  // 0.89 de escala, 72 puntos la pulgada, 25.4 mm la pulgada: la cuenta a mano, no la del código.
-  cerca(MM_POR_UNIDAD, 0.314, 0.0005, 'mm por unidad, a mano');
+  // `cuadricula.json` guarda UNA sola conversión, la de los puntos: es la de las FILAS. Los anchos de columna
+  // vienen de Excel en píxeles y van con la suya (ver MM_POR_UNIDAD, 7 de diciembre de 2026).
+  cerca(MM_POR_UNIDAD_FILA, cuadricula.mmPorUnidad, 0.00001, 'mm por unidad de fila');
+  // 0.89 de escala, 25.4 mm la pulgada: 72 puntos para las filas, 96 píxeles para las columnas. A mano.
+  cerca(MM_POR_UNIDAD_FILA, 0.314, 0.0005, 'filas, a mano');
+  cerca(MM_POR_UNIDAD, 0.2355, 0.0005, 'columnas, a mano');
+  cerca(MM_POR_UNIDAD_FILA / MM_POR_UNIDAD, 96 / 72, 0.00001, 'la razón entre las dos es la de sus unidades');
 });
 
 test('la cuadrícula sale de las líneas que Excel dibujó, no de una copia a mano', () => {
@@ -81,13 +85,13 @@ test('el papel es la carta: 8.5 × 11 pulgadas', () => {
   cerca(PAPEL.altoMm, 11 * 25.4, 0.001);
 });
 
-test('la hoja entera mide 797 × 749 unidades: 250 mm de ancho (más de lo que cabe en una carta) y 274 de alto', () => {
+test('la hoja entera mide 797 píxeles × 749 puntos: 187.7 × 235.2 mm, y CABE en el papel', () => {
   assert.deepEqual(HOJA_UNIDADES, { ancho: 797, alto: 749 });
-  cerca(HOJA_MM.ancho, 250.24, 0.01, 'ancho');
-  // El alto lleva ESTIRADO_DE_FILAS: 749 unidades de fila son 274 mm, no los 235 que daría la cuadrícula cruda.
-  cerca(HOJA_MM.alto, 273.9, 0.01, 'alto');
-  // Es el hallazgo que decide todo lo demás: a tamaño de Excel el ancho no cabe en la carta entre los márgenes que él puso.
-  assert.ok(HOJA_MM.ancho > PAPEL.anchoMm - ORIGEN_MM.x - 5);
+  cerca(HOJA_MM.ancho, 187.68, 0.01, 'ancho');
+  cerca(HOJA_MM.alto, 235.17, 0.01, 'alto');
+  // Lo contrario de lo que se creía hasta el 7 de diciembre de 2026: a tamaño de Excel la hoja SÍ cabe. Lo que
+  // no cabía era la hoja mal medida, con los píxeles de las columnas tratados como puntos.
+  assert.ok(HOJA_MM.ancho < PAPEL.anchoMm - ORIGEN_MM.x, 'cabe a lo ancho, a su tamaño');
 });
 
 // ---------------------------------------------------------------------------
@@ -97,7 +101,9 @@ test('la hoja entera mide 797 × 749 unidades: 250 mm de ancho (más de lo que c
 test('cajaDeRango: una celda sola', () => {
   // El alto NO sale de los mismos milímetros que el ancho: las filas van estiradas por ESTIRADO_DE_FILAS,
   // medido contra su formulario (ver hojaContrato.js). 12 unidades de fila son 4.39 mm, no 3.77.
-  assert.deepEqual(cajaDeRango('A1'), { x: 0, y: 0, ancho: 10.36, alto: 4.39 });
+  // Ancho y alto NO salen de la misma regla: Excel guarda las columnas en píxeles (96 ppp) y las filas en
+  // puntos (72 ppp). 33 píxeles son 7.77 mm; 12 puntos son 3.77. (Ver MM_POR_UNIDAD, 7 de diciembre de 2026.)
+  assert.deepEqual(cajaDeRango('A1'), { x: 0, y: 0, ancho: 7.77, alto: 3.77 });
   // Z60: la última; su borde derecho y su borde de abajo son los de la hoja entera.
   const z60 = cajaDeRango('Z60');
   cerca(z60.x + z60.ancho, HOJA_MM.ancho, 0.01, 'borde derecho de Z60');
@@ -108,11 +114,11 @@ test('cajaDeRango: un rango combinado', () => {
   // N4:Q5. A mano: N empieza tras 386 unidades (A–L; M está oculta) y Q termina en 494; la fila 4 empieza tras
   // 12 + 15 + 16 = 43 unidades y las filas 4 y 5 suman 17 + 15 = 32.
   const n4q5 = cajaDeRango('N4:Q5');
-  cerca(n4q5.x, 386 * 0.314, 0.06);
-  cerca(n4q5.ancho, (494 - 386) * 0.314, 0.06);
+  cerca(n4q5.x, 386 * MM_POR_UNIDAD, 0.06);
+  cerca(n4q5.ancho, (494 - 386) * MM_POR_UNIDAD, 0.06);
   cerca(n4q5.y, 43 * MM_POR_UNIDAD_FILA, 0.03);
   cerca(n4q5.alto, 32 * MM_POR_UNIDAD_FILA, 0.03);
-  assert.deepEqual(n4q5, { x: 121.19, y: 15.72, ancho: 33.91, alto: 11.7 });
+  assert.deepEqual(n4q5, { x: 90.89, y: 13.5, ancho: 25.43, alto: 10.05 });
 });
 
 test('cajaDeRango: un rango que cruza la columna oculta M no la cuenta', () => {
@@ -160,19 +166,21 @@ test('cada campo cae donde Excel recorta su texto (62 celdas medidas en el PDF)'
   // `cajaDeRango` ya no devuelve la geometría del PDF de Excel, sino la del FORMULARIO (las columnas del Excel y
   // las filas del papel, que son 16 % más altas). Quitando el estirado tiene que volver a ser, al milímetro, la
   // que se midió en el PDF: así esta prueba sigue cuidando que la cuadrícula no se toque por descuido.
-  const u = MM_POR_UNIDAD;
+  const u = MM_POR_UNIDAD_FILA;
   let comparados = 0;
   for (const campo of CAMPOS) {
     const medido = textoMedido[campo.rango.split(':')[0]];
     if (!medido) continue; // los textos fijos de Excel no son fórmulas y no se marcaron en el PDF
     const caja = cajaDeRango(campo.rango);
-    const cajaY = caja.y / ESTIRADO_DE_FILAS;
-    const cajaAlto = caja.alto / ESTIRADO_DE_FILAS;
+    // El PDF se midió tratando TODO como puntos, también las columnas. Para comparar se vuelve a esa regla
+    // multiplicando lo horizontal por 96/72; lo vertical ya estaba en puntos y no se toca.
+    const cajaX = caja.x * ESTIRADO_DE_FILAS;
+    const cajaAncho = caja.ancho * ESTIRADO_DE_FILAS;
     const m = medido.casillaMm;
-    cerca(m.x - caja.x, u, 0.05, `${campo.id}: borde izquierdo`);
-    cerca(m.y - cajaY, u, 0.05, `${campo.id}: borde de arriba`);
-    cerca((m.x + m.ancho) - (caja.x + caja.ancho), 0, 0.05, `${campo.id}: borde derecho`);
-    cerca((m.y + m.alto) - (cajaY + cajaAlto), 0, 0.05, `${campo.id}: borde de abajo`);
+    cerca(m.x - cajaX, u, 0.05, `${campo.id}: borde izquierdo`);
+    cerca(m.y - caja.y, u, 0.05, `${campo.id}: borde de arriba`);
+    cerca((m.x + m.ancho) - (cajaX + cajaAncho), 0, 0.05, `${campo.id}: borde derecho`);
+    cerca((m.y + m.alto) - (caja.y + caja.alto), 0, 0.05, `${campo.id}: borde de abajo`);
     comparados += 1;
   }
   assert.ok(comparados >= 60, `solo se compararon ${comparados} campos`);
@@ -340,17 +348,21 @@ test('contable: los huecos de la Q y del número son los que Excel deja en su PD
     assert.equal(campoPorId(m.campo).rango.split(':')[0], celda, `${m.campo} es la celda ${celda}`);
     assert.ok(campoPorId(m.campo).contable);
     const caja = cajaDeRango(campoPorId(m.campo).rango);
-    const izquierda = m.qX - caja.x;
+    // Lo medido en el PDF está en la regla de los puntos, también a lo ancho; la caja ya viene en píxeles.
+    // Se comparan en la misma: se pasa la caja a puntos multiplicando por 96/72.
+    const cajaX = caja.x * ESTIRADO_DE_FILAS;
+    const cajaAncho = caja.ancho * ESTIRADO_DE_FILAS;
+    const izquierda = m.qX - cajaX;
     const anchoDelNumero = ([...m.numero].filter((ch) => ch !== '.').length * ANCHO_DIGITO + ANCHO_PUNTO) * m.pt * (25.4 / 72);
-    const derecha = (caja.x + caja.ancho) - (m.numeroX + anchoDelNumero);
+    const derecha = (cajaX + cajaAncho) - (m.numeroX + anchoDelNumero);
     cerca(izquierda, 2.49, 0.06, `${celda}: la «Q» a 2.49 mm del borde izquierdo`);
     cerca(derecha, 2.2, 0.55, `${celda}: el número termina a ~2.2 mm del derecho`);
     sumaIzq += izquierda;
     sumaDer += derecha;
   }
-  // el CSS reproduce esos huecos: relleno de la casilla (0.94 mm) más el de la regla
-  cerca(RELLENO_DE_LA_CASILLA + relleno.izquierda, sumaIzq / 4, 0.05, 'relleno izquierdo');
-  cerca(RELLENO_DE_LA_CASILLA + relleno.derecha, sumaDer / 4, 0.2, 'relleno derecho');
+  // El CSS reproduce esos huecos, ya en la unidad de las columnas: lo medido (en puntos) se pasa dividiendo.
+  cerca(RELLENO_DE_LA_CASILLA + relleno.izquierda, (sumaIzq / 4) / ESTIRADO_DE_FILAS, 0.05, 'relleno izquierdo');
+  cerca(RELLENO_DE_LA_CASILLA + relleno.derecha, (sumaDer / 4) / ESTIRADO_DE_FILAS, 0.2, 'relleno derecho');
 });
 
 test('TARIFAS_DEL_PAPEL: la hora tardía a Q150 y el galón a Q65, las del Excel, y nadie las puede cambiar en pleno vuelo', () => {
@@ -474,7 +486,7 @@ test('la autorización de la tarjeta 1 es la única casilla DERIVADA: su posici�
 test('la autorización de la tarjeta 1 va en la celda combinada vacía de Excel, pegada al monto autorizado y al ras de la de la tarjeta 2', () => {
   const caja = cajaDeRango(campoPorId('tarjeta1Autorizacion').rango);
   assert.equal(campoPorId('tarjeta1Autorizacion').rango, 'M29:P31');
-  assert.deepEqual(caja, { x: 121.19, y: 152.86, ancho: 21.04, alto: 14.63 });
+  assert.deepEqual(caja, { x: 90.89, y: 131.24, ancho: 15.78, alto: 12.56 });
   const monto = cajaDeRango(campoPorId('tarjeta1Monto').rango);
   cerca(caja.x + caja.ancho, monto.x, 0.02, 'termina donde empieza el monto autorizado');
   cerca(caja.y, monto.y, 0.001, 'en el mismo renglón del monto');
@@ -575,8 +587,8 @@ test('textoSeSale: vacío, en blanco o ausente nunca se sale', () => {
 test('textoSeSale: sin ajuste, se sale cuando el largo pasa del ancho útil', () => {
   // Desde el estirado de filas la letra es 16 % más grande, así que caben menos letras en el mismo ancho.
   assert.equal(textoSeSale(sinAjuste, 'P-234IFN'), false);
-  assert.equal(textoSeSale(sinAjuste, 'A'.repeat(13)), false);
-  assert.equal(textoSeSale(sinAjuste, 'A'.repeat(14)), true);
+  assert.equal(textoSeSale(sinAjuste, 'A'.repeat(11)), false);
+  assert.equal(textoSeSale(sinAjuste, 'A'.repeat(12)), true);
 });
 
 test('textoSeSale: con ajuste baja de renglón y solo se sale si no caben los renglones de alto', () => {
@@ -585,7 +597,7 @@ test('textoSeSale: con ajuste baja de renglón y solo se sale si no caben los re
 });
 
 test('textoSeSale: Arial Narrow gasta menos ancho que Arial', () => {
-  const texto = 'A'.repeat(15);
+  const texto = 'A'.repeat(12);
   assert.equal(textoSeSale({ ...sinAjuste, fuente: 'arial' }, texto), true);
   assert.equal(textoSeSale({ ...sinAjuste, fuente: 'narrow' }, texto), false);
 });
@@ -619,7 +631,7 @@ test('huecosDeLado: el combustible tiene la fecha de nacimiento pegada a la izqu
   const h = huecosDeLado(campoPorId('combustibleSalida'));
   assert.equal(h.izquierda, 0);
   assert.equal(h.vecinoIzquierda, 'fechaNacimiento');
-  assert.ok(h.derecha > 40, `a la derecha tiene ${h.derecha} mm`);
+  assert.ok(h.derecha > 30, `a la derecha tiene ${h.derecha} mm`);
   assert.equal(h.vecinoDerecha, 'deducibleBajo');
 });
 
@@ -664,7 +676,9 @@ test('acomodoDeTexto: el combustible largo se ancla a la izquierda para crecer L
   // Decisión del dueño del 16 de noviembre de 2026: «no importa que la palabra FULL se salga un poquito de los cuadros».
   // «FULL» cabe; una frase no, y centrada le caería encima a la fecha de nacimiento, que está pegada a su izquierda.
   assert.equal(acomodoDeTexto(campo, 'FULL').alinea, 'center');
-  assert.equal(acomodoDeTexto(campo, 'LLENO').alinea, 'center');
+  // «LLENO» ya no cabe centrado: la casilla mide 9.6 mm de ancho, no los 12.9 que daba la cuadrícula con los
+  // píxeles tratados como puntos (7 de diciembre de 2026). Se ancla a la izquierda, que es lejos de la fecha.
+  assert.equal(acomodoDeTexto(campo, 'LLENO').alinea, 'left');
   const frase = acomodoDeTexto(campo, 'FULL, falta una rayita');
   assert.equal(frase.alinea, 'left');
   assert.ok(frase.sobraMm > 0);
@@ -685,8 +699,11 @@ test('acomodoDeTexto: `pisa` dice sobre qué casilla caería lo que sobra', () =
   const a = acomodoDeTexto(campoPorId('nacionalidad'), 'N'.repeat(30));
   assert.equal(a.pisa, 'fechaNacimiento');
   assert.equal(a.seCorta, false);
-  // La hora de salida tiene la fecha de salida pegada a la izquierda.
-  assert.equal(acomodoDeTexto(campoPorId('horaSalida'), '10:30 DE LA MAÑANA').pisa, 'fechaSalida');
+  // La hora de salida es la última columna de la hoja y no tiene hueco de ningún lado: lo que sobra no cae
+  // sobre otra casilla, se va del papel. Eso es lo que hay que avisar.
+  const hora = acomodoDeTexto(campoPorId('horaSalida'), '10:30 DE LA MAÑANA');
+  assert.equal(hora.pisa, null);
+  assert.equal(hora.seCorta, true);
 });
 
 test('acomodoDeTexto: `seCorta` cuando lo que sobra se pasa del borde de la hoja y no hay vecino', () => {
@@ -722,8 +739,8 @@ test('ESCALA_QUE_CABE es la más grande, en centésimas, con la que la hoja cabe
   assert.equal(caben(ESCALA_QUE_CABE + 0.01), false, 'una centésima más ya no cabe');
   // Desde el 4 de diciembre de 2026 la de fábrica NO es un valor inventado para que quepa: son las medidas de
   // las fotos del formulario del dueño (ver el comentario en hojaContrato.js). Por eso ya no vale ESCALA_QUE_CABE.
-  assert.deepEqual({ ...CALIBRACION_DE_FABRICA }, { dx: -8.9, dy: 26.5, escala: 0.795 });
-  assert.ok(CALIBRACION_DE_FABRICA.escala > ESCALA_QUE_CABE, 'lo medido es más grande que lo que se suponía');
+  assert.deepEqual({ ...CALIBRACION_DE_FABRICA }, { dx: -8.9, dy: 26.5, escala: 1 });
+  assert.equal(CALIBRACION_DE_FABRICA.escala, 1, 'a su tamaño: «la hoja nunca cambió de tamaño», dijo él');
   assert.ok(Object.isFrozen(CALIBRACION_DE_FABRICA), 'nadie puede cambiar la de fábrica por descuido');
   assert.ok(calibracionValida(CALIBRACION_DE_FABRICA));
 });
@@ -827,29 +844,26 @@ test('cajaEnPapel: la hoja se achica hacia su esquina y el corrimiento se suma d
   assert.deepEqual(lejos, { x: ORIGEN_MM.x + 2 + 50, y: ORIGEN_MM.y - 3 + 25, ancho: 15, alto: 5 });
 });
 
-test('camposFueraDelPapel: con la calibración de fábrica todo cabe; más grande de lo que cabe, se cortan las columnas de la derecha', () => {
+test('camposFueraDelPapel: a tamaño de Excel TODO cabe; agrandándola se cortan las columnas de la derecha', () => {
+  // Desde el 7 de diciembre de 2026, con los anchos de columna en su unidad de verdad, la hoja mide 187.7 mm y
+  // cabe entera en el papel a su tamaño. Antes «no cabía» y por eso se la achicaba: era la hoja mal medida.
   assert.deepEqual(camposFueraDelPapel({ ...CALIBRACION_DE_FABRICA }), []);
-  // a tamaño de Excel la hoja mide 250 mm y la carta 216: se salen las horas y los precios de la derecha
-  const alTamanoDeExcel = camposFueraDelPapel({ dx: 0, dy: 0, escala: 1 });
-  for (const id of ['horaSalida', 'horaEntrada', 'precioBase', 'seguro', 'deducible']) assert.ok(alTamanoDeExcel.includes(id), id);
-  assert.ok(!alTamanoDeExcel.includes('carroPlacas'), 'lo de la izquierda sigue dentro');
-  // ESCALA_QUE_CABE deja los 5 mm de margen derecho que él le puso a Excel; las cajas todavía caben hasta 0.79 (216 mm menos
-  // 17.9 de margen izquierdo, entre 250 de hoja) y a 0.80 ya se corta la columna de las horas
+  assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: 1 }), [], 'a tamaño de Excel, sin correr, cabe');
   assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: ESCALA_QUE_CABE }), []);
-  assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: 0.79 }), []);
-  assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: 0.8 }), ['horaSalida', 'horaEntrada']);
+  // agrandada sí: las horas son la última columna de la hoja
+  assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: 1.1 }), ['horaSalida', 'horaEntrada']);
 });
 
 test('camposFueraDelPapel: un corrimiento también puede sacar casillas por cualquier lado', () => {
   const fabrica = CALIBRACION_DE_FABRICA.escala;
-  assert.ok(camposFueraDelPapel({ dx: 8, dy: 0, escala: fabrica }).includes('horaSalida'), 'a la derecha');
+  assert.ok(camposFueraDelPapel({ dx: 20, dy: 0, escala: fabrica }).includes('horaSalida'), 'a la derecha');
   assert.ok(camposFueraDelPapel({ dx: -20, dy: 0, escala: fabrica }).includes('etiquetaAcepto'), 'a la izquierda: la primera columna empieza en 17.9 mm');
   assert.ok(camposFueraDelPapel({ dx: 0, dy: -35, escala: fabrica }).includes('etiquetaAcepto'), 'arriba: la hoja empieza en 18.5 mm y su primera casilla en 29');
   // Abajo: en el oficio (el papel de por omisión desde el 4 de diciembre de 2026) sobran 51 mm más, así que
   // hay que correrla mucho más para que se caiga por el pie.
-  assert.ok(camposFueraDelPapel({ dx: 0, dy: 140, escala: fabrica }).includes('empleadoCodigo'), 'abajo, en el oficio');
-  assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'carta' }).includes('empleadoCodigo'), 'abajo, en la carta');
-  assert.deepEqual(camposFueraDelPapel({ ...CALIBRACION_DE_FABRICA, dy: 90 }), [], 'y esos mismos 90 mm el oficio los sostiene');
+  assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica }).includes('empleadoCodigo'), 'abajo, en el oficio');
+  assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'carta' }).includes('documento'), 'abajo, en la carta');
+  assert.deepEqual(camposFueraDelPapel({ ...CALIBRACION_DE_FABRICA, dy: 40 }), [], 'un corrimiento chico el oficio lo sostiene');
   // y un corrimiento chico hacia adentro no saca nada
   assert.deepEqual(camposFueraDelPapel({ ...CALIBRACION_DE_FABRICA, dy: 1 }), []);
 });
@@ -909,16 +923,16 @@ test('camposFueraDelPapel: el oficio da 51 mm más abajo y el mismo ancho; la es
   const fabrica = CALIBRACION_DE_FABRICA.escala;
   // 90 mm hacia abajo saca «rentadoPor» de la carta, y el oficio todavía lo sostiene. Desde el 4 de diciembre de
   // 2026 el papel de por omisión es el oficio (el suyo), así que una calibración sin papel lo sostiene también.
-  assert.ok(!camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica }).includes('empleadoCodigo'));
-  assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'carta' }).includes('empleadoCodigo'));
-  assert.ok(!camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'oficio' }).includes('empleadoCodigo'));
+  assert.ok(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'carta' }).includes('documento'));
+  assert.ok(!camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'oficio' }).includes('documento'));
+  assert.ok(!camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica }).includes('documento'), 'sin papel, el de por omisión es el oficio');
   // pero lo de la derecha se corta igual en los dos: el ancho no cambia. Con dx 0 (el borde de A donde lo pone
   // Excel) el límite es ESCALA_QUE_CABE, no la escala de fábrica: la de fábrica es más grande y solo cabe porque
   // su corrimiento mete la hoja 9.2 mm a la izquierda.
   for (const papel of ['carta', 'oficio']) {
     assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: ESCALA_QUE_CABE, papel }), [], papel);
-    assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: 0.79, papel }), [], papel);
-    assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: 0.8, papel }), ['horaSalida', 'horaEntrada'], papel);
+    assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: 1, papel }), [], papel);
+    assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 0, escala: 1.1, papel }), ['horaSalida', 'horaEntrada'], papel);
   }
   // un papel que no se conoce se trata como el de por omisión
   assert.deepEqual(camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica, papel: 'tabloide' }), camposFueraDelPapel({ dx: 0, dy: 90, escala: fabrica }));
@@ -926,11 +940,11 @@ test('camposFueraDelPapel: el oficio da 51 mm más abajo y el mismo ancho; la es
 
 test('camposFueraDelPapel: solo cuenta los campos que se imprimen', () => {
   const campo = campoPorId('horaSalida');
-  const alTamanoDeExcel = { dx: 0, dy: 0, escala: 1 };
-  assert.ok(camposFueraDelPapel(alTamanoDeExcel).includes('horaSalida'));
+  const muyGrande = { dx: 0, dy: 0, escala: 1.1 };
+  assert.ok(camposFueraDelPapel(muyGrande).includes('horaSalida'));
   try {
     campo.imprime = false;
-    assert.ok(!camposFueraDelPapel(alTamanoDeExcel).includes('horaSalida'));
+    assert.ok(!camposFueraDelPapel(muyGrande).includes('horaSalida'));
   } finally {
     delete campo.imprime;
   }

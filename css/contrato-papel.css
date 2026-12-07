@@ -90,8 +90,9 @@
   position: absolute;
   box-sizing: border-box;
   display: flex;
-  /* Excel deja 3 unidades (0.94 mm a 89 %) antes del texto en cada lado. */
-  padding: 0 0.942mm;
+  /* Excel deja 3 unidades de columna antes del texto de cada lado. Son 3 PÍXELES (96 ppp), 0.71 mm al 89 %;
+     hasta el 7 de diciembre de 2026 se contaban como puntos y daban 0.94. Ver MM_POR_UNIDAD. */
+  padding: 0 0.706mm;
   line-height: 1.15;
 }
 
@@ -114,7 +115,7 @@
 /* Los montos de formato CONTABLE de Excel: la «Q» en el borde izquierdo y el número en el derecho, con un hueco en medio. Los espacios de
    afuera son los que Excel deja (medido en su PDF: la «Q» a 2.49 mm del borde izquierdo de la casilla y el número terminando a 2.20 mm del
    derecho; la casilla ya trae 0.94 mm de relleno de cada lado, de ahí los 1.55 y 1.26). */
-.hc-t.hc-contable { display: flex; justify-content: space-between; width: 100%; box-sizing: border-box; padding: 0 1.26mm 0 1.55mm; }
+.hc-t.hc-contable { display: flex; justify-content: space-between; width: 100%; box-sizing: border-box; padding: 0 0.945mm 0 1.163mm; }
 .hc-contable .hc-q { font-style: normal; }
 .hc-contable .hc-n { margin-left: auto; font-weight: inherit; }
 
