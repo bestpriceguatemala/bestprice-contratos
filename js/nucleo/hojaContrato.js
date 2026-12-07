@@ -491,11 +491,14 @@ export const ESCALA_QUE_CABE = Math.floor(((PAPEL.anchoMm - ORIGEN_MM.x - MARGEN
  *
  *   - «el encabezado de la hoja mide 4.5 cm»: la cuadrícula del formulario empieza a 45 mm de la orilla de
  *     arriba, no a los 40.6 que daba el dy anterior. De ahí dy = 45 − 18.52 = **26.5**.
- *   - «hay que correr todo más para la derecha»: el dx pasa de −9.2 a **−1**, que es lo más a la derecha que se
- *     puede sin que la columna de las horas se salga del papel (a dx = 0 el borde cae en 216.84 y el papel mide
- *     215.9). Si hiciera falta más, no es corrimiento: hay que achicar la escala.
+ *   - «de la parte izquierda del papel a donde empiezan los cuadros hay poquito menos de 1 cm»: el marco del
+ *     formulario empieza a 9 mm de la orilla izquierda. dx = 9 − 17.9 = **−8.9**.
+ *
+ * Esas dos medidas suyas son las DOS ESQUINAS del formulario, y mandan sobre todo lo demás. (Coinciden con lo
+ * que habían dado las fotos: 8.70 mm medidos contra los 9 mm de su regla. Entre medio se probó dx = −1, por
+ * entender mal un «hay que correr todo más para la derecha»; su regla lo corrigió.)
  */
-export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -1, dy: 26.5, escala: 0.795 });
+export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -8.9, dy: 26.5, escala: 0.795 });
 
 export const LIMITES = Object.freeze({
   dx: [-40, 40], dy: [-40, 40], escala: [0.5, 1.2],
