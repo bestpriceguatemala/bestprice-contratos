@@ -135,11 +135,12 @@ test('la hoja de fábrica cabe en la carta; corrida a la izquierda, a la derecha
   assert.notDeepEqual(hacia({ dx: LIMITES.dx[0] }), [], 'corrida 40 mm a la izquierda');
   assert.notDeepEqual(hacia({ dy: LIMITES.dy[0] }), [], 'corrida 40 mm hacia arriba');
   assert.notDeepEqual(hacia({ escala: LIMITES.escala[1] }), [], 'a escala 1.2 no cabe a lo ancho');
-  // Un corrimiento chico NO saca nada. `hacia` REEMPLAZA el corrimiento, así que se parte del de fábrica: desde el
-  // 4 de diciembre de 2026 ese ya no es cero, es el medido en su formulario (−9.2 mm), y la hoja apenas cabe a lo
-  // ancho — un dx de 1 mm a secas la saca por la derecha, y eso es correcto, no un fallo.
+  // Un corrimiento chico hacia ADENTRO no saca nada. `hacia` REEMPLAZA el corrimiento, así que se parte del de
+  // fábrica: desde el 7 de diciembre de 2026 ese es −1 mm, el máximo a la derecha que cabe (a dx = 0 el borde
+  // derecho cae en 216.84 y el papel mide 215.9). Por eso se prueba corriéndola a la IZQUIERDA, que es adentro.
   const { dx: DX, dy: DY } = CALIBRACION_DE_FABRICA;
-  assert.deepEqual(hacia({ dx: DX + 1 }), []);
+  assert.deepEqual(hacia({ dx: DX - 1 }), []);
+  assert.notDeepEqual(hacia({ dx: DX + 1 }), [], 'un milímetro más a la derecha ya saca las horas');
   assert.deepEqual(hacia({ dy: DY + 1 }), []);
   assert.deepEqual(hacia({ dy: DY - 1 }), []);
 });

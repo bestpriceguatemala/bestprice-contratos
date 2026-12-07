@@ -485,8 +485,17 @@ export const ESCALA_QUE_CABE = Math.floor(((PAPEL.anchoMm - ORIGEN_MM.x - MARGEN
  * Antes de esta medición esto decía `{ dx: 0, dy: 0, escala: ESCALA_QUE_CABE }` (0.77): un valor inventado para
  * que la hoja cupiera a lo ancho, que imprimía todo un 23 % más chico y, por achicar también a lo alto, dejaba
  * el pie de la hoja 5 cm más arriba de donde iba. De ahí sus dos quejas: «más pequeña» y «todo muy arriba».
+ *
+ * **7 de diciembre de 2026, con el papel impreso en la mano.** Él midió y dijo dos cosas, y mandan sobre lo que
+ * se sacó de las fotos, que es medición indirecta:
+ *
+ *   - «el encabezado de la hoja mide 4.5 cm»: la cuadrícula del formulario empieza a 45 mm de la orilla de
+ *     arriba, no a los 40.6 que daba el dy anterior. De ahí dy = 45 − 18.52 = **26.5**.
+ *   - «hay que correr todo más para la derecha»: el dx pasa de −9.2 a **−1**, que es lo más a la derecha que se
+ *     puede sin que la columna de las horas se salga del papel (a dx = 0 el borde cae en 216.84 y el papel mide
+ *     215.9). Si hiciera falta más, no es corrimiento: hay que achicar la escala.
  */
-export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -9.2, dy: 22.1, escala: 0.795 });
+export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -1, dy: 26.5, escala: 0.795 });
 
 export const LIMITES = Object.freeze({
   dx: [-40, 40], dy: [-40, 40], escala: [0.5, 1.2],
