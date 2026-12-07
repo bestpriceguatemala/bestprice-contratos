@@ -101,6 +101,50 @@ export function nombresResueltos(cliente) {
   return { nombres, apellidos };
 }
 
+/**
+ * Las partículas que NO son un apellido por su cuenta: van pegadas al que les sigue. Sin esto, «DE LA CRUZ
+ * FERNANDEZ» se partiría en «DE» y «LA CRUZ FERNANDEZ», y el papel que él firma diría que se apellida «DE».
+ */
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'da', 'das', 'do', 'dos', 'di', 'van', 'von', 'san', 'santa', 'mac', 'mc', 'st']);
+
+const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * Parte un texto de nombres (o de apellidos) en los dos que el papel pide: el primero y todo lo demás.
+ * «URIZAR ROLDAN» → ['URIZAR', 'ROLDAN']. Uno solo deja el segundo vacío; tres o más dejan el resto JUNTO en
+ * el segundo, porque cortar el tercero sería perder un apellido del contrato.
+ */
+function partirEnDos(texto) {
+  const palabras = String(texto ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!palabras.length) return ['', ''];
+  let corte = 0;
+  while (corte < palabras.length - 1 && PARTICULAS.has(sinTildes(palabras[corte]))) corte += 1;
+  return [palabras.slice(0, corte + 1).join(' '), palabras.slice(corte + 1).join(' ')];
+}
+
+/**
+ * Las CUATRO casillas que su formulario pide: 1er apellido, 2do apellido, 1er nombre, 2do nombre.
+ *
+ * Hasta el 7 de diciembre de 2026 el papel metía los dos apellidos juntos en la primera casilla y dejaba la
+ * segunda vacía. Él lo vio impreso y lo pidió así: «se imprimen "URIZAR ROLDAN, JONATAN ESTEBAN" cuando
+ * debería de ser URIZAR / ROLDAN / JONATAN / ESTEBAN».
+ *
+ * Un cliente de la forma VIEJA ya trae las cuatro por separado: ahí no se adivina nada, se usan tal cual.
+ * Esto NO cambia lo que se guarda: la ficha sigue teniendo «nombres» y «apellidos» en un texto cada uno, y el
+ * buscador sigue encontrando al cliente como él lo tecleó. Es solo cómo se reparte en el papel.
+ */
+export function nombresDelPapel(cliente) {
+  // Cada mitad se decide por su cuenta, y la forma NUEVA manda sobre la vieja — igual que en
+  // `nombresResueltos`. Una ficha que trae las dos (un resto de la migración) no debe imprimir una mitad de
+  // cada una: imprimiría dos apellidos distintos en el mismo contrato.
+  const deLaFichaVieja = (uno, dos) => [(cliente?.[uno] || '').trim(), (cliente?.[dos] || '').trim()];
+  const apellidos = (cliente?.apellidos || '').trim();
+  const nombres = (cliente?.nombres || '').trim();
+  const [apellido1, apellido2] = apellidos ? partirEnDos(apellidos) : deLaFichaVieja('apellido1', 'apellido2');
+  const [nombre1, nombre2] = nombres ? partirEnDos(nombres) : deLaFichaVieja('nombre1', 'nombre2');
+  return { apellido1, apellido2, nombre1, nombre2 };
+}
+
 /** El nombre completo como se lee en el contrato: "NOMBRES APELLIDOS". */
 export function nombreCompleto(cliente) {
   const { nombres, apellidos } = nombresResueltos(cliente);

@@ -190,7 +190,7 @@ test('el contrato rico llena cada casilla con el dato que le toca', () => {
     // fechas, horas y lugares
     fechaSalida: '20-08-26', fechaEntrada: '25-08-26', horaSalida: '15:00', horaEntrada: '15:00', lugarSalida: 'OFICINA',
     // el cliente
-    apellido1: 'PÉREZ GÓMEZ', nombre1: 'JUAN CARLOS', nacionalidad: 'GUATEMALTECA',
+    apellido1: 'PÉREZ', apellido2: 'GÓMEZ', nombre1: 'JUAN', nombre2: 'CARLOS', nacionalidad: 'GUATEMALTECA',
     fechaNacimiento: '15         03         1990', correo: 'JUAN@EXAMPLE.COM', direccion: '7A AVENIDA 15-90 ZONA 13',
     municipio: 'GUATEMALA', telefono: '5555-1234',
     documento: '2380 10120 0101', documentoExtendidoEn: 'GUATEMALA', documentoExpira: '02  11    31',
@@ -230,8 +230,10 @@ test('cada campo que el sistema SÍ tiene sale con texto, y cada uno que NO tien
     else assert.notEqual(v[campo.id], '', `${campo.id}: tiene fuente (${campo.de}) y salió vacío`);
   }
   assert.equal(v.codigoCliente, '', 'el código del cliente se queda vacío (decisión del 14 de octubre de 2026)');
-  assert.equal(v.apellido2, '');
-  assert.equal(v.nombre2, '');
+  // Desde el 7 de diciembre de 2026 el segundo apellido y el segundo nombre SÍ tienen dato: salen de partir
+  // `apellidos` y `nombres`, porque el papel tiene una casilla para cada uno.
+  assert.equal(v.apellido2, 'GÓMEZ');
+  assert.equal(v.nombre2, 'CARLOS');
 });
 
 test('los textos fijos de Excel salen en el modelo con su texto, espacios incluidos', () => {
@@ -391,8 +393,11 @@ test('lo que falta sale vacío: ni «0», ni «undefined», ni «null», ni «Na
 test('el nombre del cliente sale de la forma vieja de cuatro campos si es la que tiene', () => {
   const viejo = { id: 'k9', nombre1: 'Rosa', nombre2: 'María', apellido1: 'Díaz', apellido2: 'Lara' };
   const v = valores({ cliente: viejo });
-  assert.equal(v.nombre1, 'ROSA MARÍA');
-  assert.equal(v.apellido1, 'DÍAZ LARA');
+  assert.equal(v.nombre1, 'ROSA');
+  assert.equal(v.nombre2, 'MARÍA');
+  // De la forma vieja se usan las cuatro TAL CUAL: ahí alguien ya decidió dónde parte el apellido.
+  assert.equal(v.apellido1, 'DÍAZ');
+  assert.equal(v.apellido2, 'LARA');
 });
 
 test('el precio por día sale SIN los seguros, que van aparte: 700 − 72 − 120 = 508', () => {
@@ -723,11 +728,13 @@ function estiloDe(texto, id) {
 
 test('el texto que teclea el mostrador entra escapado: un & o un < no rompen ni inyectan nada en la hoja', () => {
   // El papel sube a mayúsculas ANTES de escapar (7 de diciembre de 2026), así que lo escapado va en mayúsculas.
-  const malo = `O'Brien & <b>Hijos</b> "SA" <script>x</script>`;
-  const hoja = html({ cliente: cliente({ apellidos: malo, direccionReferencia: '<img src=x onerror=alert(1)>', nombres: '& < > " \'' }) });
-  assert.ok(hoja.includes('O&#39;BRIEN &amp; &lt;B&gt;HIJOS&lt;/B&gt; &quot;SA&quot; &lt;SCRIPT&gt;X&lt;/SCRIPT&gt;'));
+  // Sin espacios a propósito: `apellidos` se parte en dos casillas (7 de diciembre de 2026) y lo que se quiere
+  // probar aquí es el escapado, no el reparto.
+  const malo = `O'Brien&<b>Hijos</b>"SA"<script>x</script>`;
+  const hoja = html({ cliente: cliente({ apellidos: malo, direccionReferencia: '<img src=x onerror=alert(1)>', nombres: '&<>"\'' }) });
+  assert.ok(hoja.includes('O&#39;BRIEN&amp;&lt;B&gt;HIJOS&lt;/B&gt;&quot;SA&quot;&lt;SCRIPT&gt;X&lt;/SCRIPT&gt;'));
   assert.ok(hoja.includes('&lt;IMG SRC=X ONERROR=ALERT(1)&gt;'));
-  assert.ok(hoja.includes('&amp; &lt; &gt; &quot; &#39;'));
+  assert.ok(hoja.includes('&amp;&lt;&gt;&quot;&#39;'));
   assert.ok(!/<b>|<script|<img/.test(hoja), 'quedó una etiqueta sin escapar');
 });
 
@@ -795,8 +802,10 @@ test('la hoja trae todo lo que Excel imprime Y tiene dato, rótulos y letra blan
   for (const id of ['tarjeta1Numero', 'tarjeta1Cbc', 'facturarNombre', 'facturarNit', 'lugarEntrada', 'horaTardia', 'combustiblePrecio', 'carroPlacas', 'nombre1']) {
     assert.ok(hoja.includes(`data-campo="${id}"`), id);
   }
-  // sin dato no hay caja: lo que el sistema no tiene (el código del cliente, el segundo apellido) queda sin su div
-  for (const id of ['codigoCliente', 'apellido2', 'nombre2']) assert.ok(!hoja.includes(`data-campo="${id}"`), `${id} no tiene dato`);
+  // sin dato no hay caja: lo que el sistema no tiene (el código del cliente) queda sin su div
+  for (const id of ['codigoCliente']) assert.ok(!hoja.includes(`data-campo="${id}"`), `${id} no tiene dato`);
+  // el segundo apellido y el segundo nombre sí la tienen desde que se parten (7 de diciembre de 2026)
+  for (const id of ['apellido2', 'nombre2']) assert.ok(hoja.includes(`data-campo="${id}"`), id);
   // el CBC y a quién se factura, sin teclear, tampoco tienen caja
   const sinTeclear = html();
   for (const id of ['tarjeta1Cbc', 'tarjeta2Cbc', 'facturarNombre', 'facturarNit']) assert.ok(!sinTeclear.includes(`data-campo="${id}"`), id);
@@ -1538,7 +1547,7 @@ test('si lo que se teclea deja la hoja sin poderse armar, NO queda a la vista la
   const c = contenedorFalso();
   const datos = entrada();
   pintarContratoImpreso(c, datos, { almacen: almacenEspia() });
-  assert.ok(c.vista().includes('PÉREZ GÓMEZ'));
+  assert.ok(c.vista().includes('PÉREZ'));
   // el cliente desaparece (se borró, o la copia se refrescó sin él) y alguien sigue tecleando
   datos.cliente = null;
   c.nodo('#hc-t0-numero').value = NUMERO_COMPLETO;
@@ -1658,7 +1667,7 @@ test('pintarImpresionDeContrato lee el contrato, su cliente y su carro y dibuja 
   await pintarImpresionDeContrato(c, 'c1', { leer });
   assert.deepEqual(llamadas, [['contrato', 'c1'], ['clientes'], ['flota']]);
   assert.ok(c.vista().includes('hoja-contrato'));
-  assert.ok(c.vista().includes('PÉREZ GÓMEZ') && c.vista().includes('CAMIONETA'));
+  assert.ok(c.vista().includes('PÉREZ') && c.vista().includes('CAMIONETA'));
 });
 
 test('de la flota se toma el carro de ESTE contrato, no el primero de la lista', async () => {
@@ -1673,7 +1682,7 @@ test('de los clientes se toma el de ESTE contrato, no el primero de la lista', a
   const c = contenedorFalso();
   const otro = { id: 'k9', nombres: 'Otra', apellidos: 'Persona' };
   await pintarImpresionDeContrato(c, 'c1', { leer: lecturas({ clientes: { datos: [otro, cliente()], fallo: false } }).leer });
-  assert.ok(c.vista().includes('PÉREZ GÓMEZ'));
+  assert.ok(c.vista().includes('PÉREZ'));
   assert.ok(!c.vista().includes('Persona'));
 });
 
@@ -1717,7 +1726,7 @@ test('si la lista de clientes no se pudo leer, no hay hoja; y si el cliente simp
 test('una copia vieja de los clientes (la nube no contestó) sirve si el cliente está en ella', async () => {
   const c = contenedorFalso();
   await pintarImpresionDeContrato(c, 'c1', { leer: lecturas({ clientes: { datos: [cliente()], fallo: true } }).leer });
-  assert.ok(c.vista().includes('PÉREZ GÓMEZ'));
+  assert.ok(c.vista().includes('PÉREZ'));
 });
 
 test('si la flota no se pudo leer se dice; si no trae el carro, la hoja sale con un aviso', async () => {
@@ -2462,8 +2471,10 @@ test('el papel imprime los datos en MAYÚSCULAS, con tildes y ñ', () => {
       direccionReferencia: 'calle del señor 3', municipio: 'mixco',
     }),
   }));
-  assert.equal(modelo.valores.nombre1, 'JUAN CARLOS');
-  assert.equal(modelo.valores.apellido1, 'PEÑA ÁÑEZ');
+  assert.equal(modelo.valores.nombre1, 'JUAN');
+  assert.equal(modelo.valores.nombre2, 'CARLOS');
+  assert.equal(modelo.valores.apellido1, 'PEÑA');
+  assert.equal(modelo.valores.apellido2, 'ÁÑEZ');
   assert.equal(modelo.valores.nacionalidad, 'GUATEMALTECA');
   assert.equal(modelo.valores.direccion, 'CALLE DEL SEÑOR 3');
   assert.equal(modelo.valores.municipio, 'MIXCO');

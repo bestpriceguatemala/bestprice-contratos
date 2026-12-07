@@ -40,7 +40,7 @@
 //   - La hoja con el número completo no debe guardarse como PDF: sería un archivo con tarjeta y CBC en la computadora.
 //     La pantalla lo dice en voz alta, y el título del documento solo lleva el número de contrato.
 import { lineasSalida, conKmSalidaNormalizado } from '../nucleo/contrato.js';
-import { nombresResueltos } from '../nucleo/cliente.js';
+import { nombresResueltos, nombresDelPapel} from '../nucleo/cliente.js';
 import { q } from '../nucleo/dinero.js';
 import {
   CAMPOS, ESCALA_EXCEL, ESTIRADO_DE_FILAS, ORIGEN_MM, PAPEL, HOJA_MM, cajaDeRango, campoPorId, fechaParaPapel, acomodoDeTexto,
@@ -130,8 +130,12 @@ const VALOR = {
   facturarNombre: ({ papel }) => limpio(papel.facturarNombre),
   facturarNit: ({ papel }) => limpio(papel.facturarNit),
 
-  apellido1: ({ cliente }) => nombresResueltos(cliente).apellidos,
-  nombre1: ({ cliente }) => nombresResueltos(cliente).nombres,
+  // Las cuatro casillas del papel, una por apellido y una por nombre (decisión del 7 de diciembre de 2026,
+  // ver `nombresDelPapel`). Antes los dos apellidos iban juntos en la primera y la segunda salía vacía.
+  apellido1: ({ cliente }) => nombresDelPapel(cliente).apellido1,
+  apellido2: ({ cliente }) => nombresDelPapel(cliente).apellido2,
+  nombre1: ({ cliente }) => nombresDelPapel(cliente).nombre1,
+  nombre2: ({ cliente }) => nombresDelPapel(cliente).nombre2,
   nacionalidad: ({ cliente }) => limpio(cliente.nacionalidad),
   fechaNacimiento: ({ cliente }) => fechaParaPapel(cliente.fechaNacimiento, 'larga'),
   correo: ({ cliente }) => limpio(cliente.correo),

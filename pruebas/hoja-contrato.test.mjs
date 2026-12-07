@@ -257,7 +257,9 @@ test('lo que el sistema no guarda: cada decisión del 14 de octubre de 2026 est�
   assert.match(codigo.nota, /14 de octubre de 2026: se queda vacío/);
   // y son los únicos sin fuente, salvo el segundo apellido y el segundo nombre: el sistema los guarda juntos con el primero
   // (`apellidos`, `nombres`) y la ficha no los separa; el texto completo sale en la casilla del primero
-  assert.deepEqual(CAMPOS.filter((c) => c.de === null && c.tipo !== 'etiqueta').map((c) => c.id).sort(), ['apellido2', 'codigoCliente', 'nombre2']);
+  // apellido2 y nombre2 salieron de esta lista el 7 de diciembre de 2026: el papel pide una casilla por
+  // apellido y por nombre, y ahora se parten al imprimir (`nombresDelPapel`, nucleo/cliente.js).
+  assert.deepEqual(CAMPOS.filter((c) => c.de === null && c.tipo !== 'etiqueta').map((c) => c.id).sort(), ['codigoCliente']);
   // tecleados: los dos de facturar y los dos CBC, y ningún otro
   assert.deepEqual(CAMPOS.filter((c) => c.tecleado).map((c) => c.id).sort(), ['facturarNit', 'facturarNombre', 'tarjeta1Cbc', 'tarjeta2Cbc']);
 });
