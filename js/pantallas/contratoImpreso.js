@@ -220,6 +220,18 @@ const ORIGEN_DE_FECHA = {
  *   es de este papel, no de la renta. Sin él, las nueve se imprimen, que es lo que él decidió.
  *   El modelo devuelve `casillasOpcionales`: las nueve, con el dato que tendrían y si se imprimen, para que la pantalla las muestre.
  */
+/**
+ * El papel va TODO en mayúsculas. Decisión del dueño del 7 de diciembre de 2026: «Todo haz que se imprima en
+ * mayúscula», para que el contrato impreso se lea igual que el de su Excel, donde los datos salen en mayúscula.
+ *
+ * Se aplica a los DATOS, no a los textos fijos: esos están copiados de Excel letra por letra («TARJETA 1  No:»,
+ * « + iva») y pasarlos a mayúsculas los cambiaría. Tampoco toca lo que ya no tiene letras (montos, fechas, horas).
+ *
+ * Se hace aquí, al armar el papel, y NO al guardar: en el sistema el nombre del cliente se sigue viendo y
+ * buscando como él lo escribió. Lo que cambia es cómo se imprime.
+ */
+const MAYUSCULA = (t) => String(t ?? '').toLocaleUpperCase('es-GT');
+
 export function armarContratoImpreso({
   contrato, cliente, carro = null, tarjetasEfimeras = [], datosDelPapel = {}, enBlanco = [],
 } = {}) {
@@ -256,11 +268,13 @@ export function armarContratoImpreso({
 
   for (const campo of CAMPOS) {
     if (campo.tipo === 'etiqueta') {
+      // Los textos fijos NO se pasan a mayúsculas: están transcritos de Excel letra por letra, y «TARJETA 1  No:»
+      // o « + iva» llevan minúsculas a propósito (decisión del 7 de diciembre de 2026, ver MAYUSCULA).
       valores[campo.id] = TEXTO_FIJO(campo);
     } else if (VALOR[campo.id]) {
       // Si su casilla del papel ya trae la Q (o Excel no la imprime ahí), el monto sale sin ella: lo dice la tabla (`sinQ`), no este archivo.
       const texto = VALOR[campo.id](contexto);
-      valores[campo.id] = campo.sinQ ? sinLaQ(texto) : texto;
+      valores[campo.id] = MAYUSCULA(campo.sinQ ? sinLaQ(texto) : texto);
     } else {
       // Sin fuente en el sistema (`de: null`): en blanco, y la hoja de prueba lo dice.
       valores[campo.id] = '';

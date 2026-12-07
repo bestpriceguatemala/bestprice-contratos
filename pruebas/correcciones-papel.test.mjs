@@ -102,11 +102,15 @@ test('1. el id que la lectura pide existe en la plantilla (un error de dedo se l
   assert.ok(plantillaSacar().includes('id="sc-combustible-salida"'));
 });
 
-test('1. el papel imprime el combustible: lo de contratos viejos (Lleno, 3/4, 1/2, 1/4, Vacío) y lo que él escriba, tal cual', () => {
+test('1. el papel imprime el combustible que él escriba, sin traducirlo, y en mayúsculas', () => {
+  // La regla del 16 de noviembre de 2026 sigue viva: el papel NO traduce entre vocabularios («Lleno» no se
+  // vuelve «FULL» ni al revés). Lo único que cambió el 7 de diciembre es que todo el papel va en mayúsculas,
+  // que no es traducir: son las mismas palabras que él escribió.
   for (const nivel of ['Lleno', '3/4', '1/2', '1/4', 'Vacío', 'FULL', 'casi lleno']) {
+    const esperado = nivel.toLocaleUpperCase('es-GT');
     const modelo = armarContratoImpreso(entrada({ combustibleSalida: nivel }));
-    assert.equal(modelo.valores.combustibleSalida, nivel);
-    assert.equal(caja(htmlContratoImpreso(modelo), 'combustibleSalida'), `<span class="hc-t">${nivel}</span>`, nivel);
+    assert.equal(modelo.valores.combustibleSalida, esperado);
+    assert.equal(caja(htmlContratoImpreso(modelo), 'combustibleSalida'), `<span class="hc-t">${esperado}</span>`, nivel);
   }
 });
 
@@ -116,7 +120,9 @@ test('1. sin combustible anotado no hay caja en el papel (ni un espacio que pare
   delete sinLlave.combustibleSalida; // un contrato de antes de que existiera el campo
   assert.equal(caja(htmlContratoImpreso(armarContratoImpreso({ contrato: sinLlave, cliente: cliente(), carro: CARRO })), 'combustibleSalida'), null);
   const peligro = hoja({ combustibleSalida: '<b>FULL</b> & "ok"' });
-  assert.equal(caja(peligro, 'combustibleSalida'), '<span class="hc-t">&lt;b&gt;FULL&lt;/b&gt; &amp; &quot;ok&quot;</span>');
+  // Sube a mayúsculas ANTES de escapar (decisión del 7 de diciembre de 2026): lo que llega al papel es
+  // «<B>FULL</B> & "OK"» escapado, no una etiqueta de verdad.
+  assert.equal(caja(peligro, 'combustibleSalida'), '<span class="hc-t">&lt;B&gt;FULL&lt;/B&gt; &amp; &quot;OK&quot;</span>');
 });
 
 test('1. «Recibir carro» muestra el combustible al salir, viejo o nuevo, y escapado', () => {

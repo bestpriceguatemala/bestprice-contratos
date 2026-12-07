@@ -190,16 +190,16 @@ test('el contrato rico llena cada casilla con el dato que le toca', () => {
     // fechas, horas y lugares
     fechaSalida: '20-08-26', fechaEntrada: '25-08-26', horaSalida: '15:00', horaEntrada: '15:00', lugarSalida: 'OFICINA',
     // el cliente
-    apellido1: 'Pérez Gómez', nombre1: 'Juan Carlos', nacionalidad: 'GUATEMALTECA',
-    fechaNacimiento: '15         03         1990', correo: 'juan@example.com', direccion: '7a avenida 15-90 zona 13',
-    municipio: 'Guatemala', telefono: '5555-1234',
-    documento: '2380 10120 0101', documentoExtendidoEn: 'Guatemala', documentoExpira: '02  11    31',
-    licencia: '1234 56789 0101', licenciaEmitidaEn: 'Guatemala', licenciaExpira: '30  06    29',
+    apellido1: 'PÉREZ GÓMEZ', nombre1: 'JUAN CARLOS', nacionalidad: 'GUATEMALTECA',
+    fechaNacimiento: '15         03         1990', correo: 'JUAN@EXAMPLE.COM', direccion: '7A AVENIDA 15-90 ZONA 13',
+    municipio: 'GUATEMALA', telefono: '5555-1234',
+    documento: '2380 10120 0101', documentoExtendidoEn: 'GUATEMALA', documentoExpira: '02  11    31',
+    licencia: '1234 56789 0101', licenciaEmitidaEn: 'GUATEMALA', licenciaExpira: '30  06    29',
     conductorNombre: 'ESTEBAN URIZAR', conductorLicencia: '2380 10120 0101',
     // el dinero
     precioBase: 'Q508.00', seguroTerceros: 'Q120.00', seguro: 'Q72.00', seguroCopia: 'Q72.00',
     deducible: 'Q55,000.00', deducibleCopia: 'Q55,000.00', deducibleBajo: 'Q250.00',
-    seguroMenores: 'Q10.00', seguroPai: 'Q5.00', variosDescripcion: 'Lavado', variosPrecio: 'Q80.00',
+    seguroMenores: 'Q10.00', seguroPai: 'Q5.00', variosDescripcion: 'LAVADO', variosPrecio: 'Q80.00',
     cartaPoderDestino: 'EL SALVADOR', cartaPoderPrecio: 'Q350.00',
     // las tarjetas (enmascaradas: el número completo nunca se guardó)
     tarjeta1Numero: '•••• 3343', tarjeta1Vence: '04/30', tarjeta1Banco: 'BAC GUATEMALA', tarjeta1Monto: 'Q15,000.00',
@@ -265,7 +265,7 @@ test('a quién se factura sale de lo que se tecleó al imprimir, y en blanco si 
   assert.equal(valores().facturarNombre, '');
   assert.equal(valores().facturarNit, '');
   const v = papel({ facturarNombre: ' Transportes López, S.A. ', facturarNit: ' 1234567-8 ' });
-  assert.equal(v.facturarNombre, 'Transportes López, S.A.');
+  assert.equal(v.facturarNombre, 'TRANSPORTES LÓPEZ, S.A.');
   assert.equal(v.facturarNit, '1234567-8');
   // lo del cliente o del contrato NO se usa para facturar: son datos que el sistema no tiene
   const tentador = valores({ cliente: cliente({ nit: '9999999-9', facturarA: 'X' }), contrato: { ...contrato(), nit: '8888888-8', facturarA: 'Y' } });
@@ -381,8 +381,8 @@ test('lo que falta sale vacío: ni «0», ni «undefined», ni «null», ni «Na
   assert.equal(v.tarjeta1Monto, '');
   assert.equal(v.fechaNacimiento, '');
   assert.equal(v.horaSalida, '');
-  assert.equal(v.apellido1, 'Ruiz');
-  assert.equal(v.nombre1, 'Ana');
+  assert.equal(v.apellido1, 'RUIZ');
+  assert.equal(v.nombre1, 'ANA');
   // lo que sí hay
   assert.equal(v.fechaSalida, '01-09-26');
   assert.equal(v.precioBase, 'Q500.00');
@@ -391,8 +391,8 @@ test('lo que falta sale vacío: ni «0», ni «undefined», ni «null», ni «Na
 test('el nombre del cliente sale de la forma vieja de cuatro campos si es la que tiene', () => {
   const viejo = { id: 'k9', nombre1: 'Rosa', nombre2: 'María', apellido1: 'Díaz', apellido2: 'Lara' };
   const v = valores({ cliente: viejo });
-  assert.equal(v.nombre1, 'Rosa María');
-  assert.equal(v.apellido1, 'Díaz Lara');
+  assert.equal(v.nombre1, 'ROSA MARÍA');
+  assert.equal(v.apellido1, 'DÍAZ LARA');
 });
 
 test('el precio por día sale SIN los seguros, que van aparte: 700 − 72 − 120 = 508', () => {
@@ -722,19 +722,20 @@ function estiloDe(texto, id) {
 }
 
 test('el texto que teclea el mostrador entra escapado: un & o un < no rompen ni inyectan nada en la hoja', () => {
+  // El papel sube a mayúsculas ANTES de escapar (7 de diciembre de 2026), así que lo escapado va en mayúsculas.
   const malo = `O'Brien & <b>Hijos</b> "SA" <script>x</script>`;
   const hoja = html({ cliente: cliente({ apellidos: malo, direccionReferencia: '<img src=x onerror=alert(1)>', nombres: '& < > " \'' }) });
-  assert.ok(hoja.includes('O&#39;Brien &amp; &lt;b&gt;Hijos&lt;/b&gt; &quot;SA&quot; &lt;script&gt;x&lt;/script&gt;'));
-  assert.ok(hoja.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(hoja.includes('O&#39;BRIEN &amp; &lt;B&gt;HIJOS&lt;/B&gt; &quot;SA&quot; &lt;SCRIPT&gt;X&lt;/SCRIPT&gt;'));
+  assert.ok(hoja.includes('&lt;IMG SRC=X ONERROR=ALERT(1)&gt;'));
   assert.ok(hoja.includes('&amp; &lt; &gt; &quot; &#39;'));
   assert.ok(!/<b>|<script|<img/.test(hoja), 'quedó una etiqueta sin escapar');
 });
 
 test('lo tecleado en las cajas de la tarjeta también entra escapado, y el número del contrato en la etiqueta de la hoja', () => {
   const hoja = html({ tarjetasEfimeras: [{ numero: '4111 <i>1111</i> & 3343', cbc: '"7"' }] });
-  assert.ok(hoja.includes('4111 &lt;i&gt;1111&lt;/i&gt; &amp; 3343'));
+  assert.ok(hoja.includes('4111 &lt;I&gt;1111&lt;/I&gt; &amp; 3343'));
   assert.ok(hoja.includes('&quot;7&quot;'));
-  assert.ok(!hoja.includes('<i>'));
+  assert.ok(!/<i>|<I>/.test(hoja));
   assert.match(hoja, /aria-label="Contrato N\.° 77"/);
   assert.match(htmlContratoImpreso({ numero: '"><x', valores: {} }), /aria-label="Contrato N\.° &quot;&gt;&lt;x"/);
 });
@@ -1395,7 +1396,7 @@ test('lo que se teclea en esas cajas sale en la hoja, y al terminar de imprimir 
   teclear('#hc-tarifa-hora-tardia', '200');
   teclear('#hc-tarifa-galon', '70.5');
   const hoja = c.vista();
-  assert.ok(hoja.includes('Transportes López, S.A.') && hoja.includes('1234567-8') && hoja.includes('AEROPUERTO'));
+  assert.ok(hoja.includes('TRANSPORTES LÓPEZ, S.A.') && hoja.includes('1234567-8') && hoja.includes('AEROPUERTO'));
   assert.equal(textoVisible(hoja, 'horaTardia'), 'Q200.00');
   assert.equal(textoVisible(hoja, 'combustiblePrecio'), 'Q70.50');
   assert.ok(!hoja.includes('150.00') && !hoja.includes('65.00'), 'las tarifas corregidas reemplazan a las de siempre');
@@ -1537,7 +1538,7 @@ test('si lo que se teclea deja la hoja sin poderse armar, NO queda a la vista la
   const c = contenedorFalso();
   const datos = entrada();
   pintarContratoImpreso(c, datos, { almacen: almacenEspia() });
-  assert.ok(c.vista().includes('Pérez Gómez'));
+  assert.ok(c.vista().includes('PÉREZ GÓMEZ'));
   // el cliente desaparece (se borró, o la copia se refrescó sin él) y alguien sigue tecleando
   datos.cliente = null;
   c.nodo('#hc-t0-numero').value = NUMERO_COMPLETO;
@@ -1657,7 +1658,7 @@ test('pintarImpresionDeContrato lee el contrato, su cliente y su carro y dibuja 
   await pintarImpresionDeContrato(c, 'c1', { leer });
   assert.deepEqual(llamadas, [['contrato', 'c1'], ['clientes'], ['flota']]);
   assert.ok(c.vista().includes('hoja-contrato'));
-  assert.ok(c.vista().includes('Pérez Gómez') && c.vista().includes('CAMIONETA'));
+  assert.ok(c.vista().includes('PÉREZ GÓMEZ') && c.vista().includes('CAMIONETA'));
 });
 
 test('de la flota se toma el carro de ESTE contrato, no el primero de la lista', async () => {
@@ -1672,7 +1673,7 @@ test('de los clientes se toma el de ESTE contrato, no el primero de la lista', a
   const c = contenedorFalso();
   const otro = { id: 'k9', nombres: 'Otra', apellidos: 'Persona' };
   await pintarImpresionDeContrato(c, 'c1', { leer: lecturas({ clientes: { datos: [otro, cliente()], fallo: false } }).leer });
-  assert.ok(c.vista().includes('Pérez Gómez'));
+  assert.ok(c.vista().includes('PÉREZ GÓMEZ'));
   assert.ok(!c.vista().includes('Persona'));
 });
 
@@ -1716,7 +1717,7 @@ test('si la lista de clientes no se pudo leer, no hay hoja; y si el cliente simp
 test('una copia vieja de los clientes (la nube no contestó) sirve si el cliente está en ella', async () => {
   const c = contenedorFalso();
   await pintarImpresionDeContrato(c, 'c1', { leer: lecturas({ clientes: { datos: [cliente()], fallo: true } }).leer });
-  assert.ok(c.vista().includes('Pérez Gómez'));
+  assert.ok(c.vista().includes('PÉREZ GÓMEZ'));
 });
 
 test('si la flota no se pudo leer se dice; si no trae el carro, la hoja sale con un aviso', async () => {
@@ -2447,4 +2448,38 @@ test('un vencimiento guardado que no se entiende sale EN BLANCO en el papel, y s
   assert.equal(sinNada.valores.tarjeta1Vence, '');
   assert.ok(!sinNada.avisos.some((a) => /vencimiento/.test(a)));
   assert.ok(!armarContratoImpreso(entrada()).avisos.some((a) => /vencimiento/.test(a)), 'ni el contrato normal');
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Todo el papel en mayúsculas
+// ---------------------------------------------------------------------------------------------------
+
+test('el papel imprime los datos en MAYÚSCULAS, con tildes y ñ', () => {
+  // Decisión del dueño del 7 de diciembre de 2026: «Todo haz que se imprima en mayúscula».
+  const modelo = armarContratoImpreso(entrada({
+    cliente: cliente({
+      nombres: 'juan carlos', apellidos: 'peña áñez', nacionalidad: 'guatemalteca',
+      direccionReferencia: 'calle del señor 3', municipio: 'mixco',
+    }),
+  }));
+  assert.equal(modelo.valores.nombre1, 'JUAN CARLOS');
+  assert.equal(modelo.valores.apellido1, 'PEÑA ÁÑEZ');
+  assert.equal(modelo.valores.nacionalidad, 'GUATEMALTECA');
+  assert.equal(modelo.valores.direccion, 'CALLE DEL SEÑOR 3');
+  assert.equal(modelo.valores.municipio, 'MIXCO');
+});
+
+test('los textos fijos NO se pasan a mayúsculas: están copiados de Excel letra por letra', () => {
+  // «TARJETA 1  No:» y « + iva» llevan minúsculas en el Excel del dueño. Subirlas sería cambiar el papel.
+  const modelo = armarContratoImpreso(entrada());
+  assert.equal(modelo.valores.etiquetaTarjeta1, 'TARJETA 1  No:');
+  assert.equal(modelo.valores.deducibleIva, ' + iva');
+});
+
+test('el sistema sigue guardando y mostrando el nombre como él lo escribió: la mayúscula es solo del papel', () => {
+  // Si esto subiera el dato en vez del papel, buscar al cliente por su nombre dejaría de encontrarlo como lo tecleó.
+  const c = cliente({ nombres: 'juan carlos', apellidos: 'peña áñez' });
+  armarContratoImpreso(entrada({ cliente: c }));
+  assert.equal(c.nombres, 'juan carlos', 'la ficha no se toca');
+  assert.equal(c.apellidos, 'peña áñez');
 });
