@@ -1152,7 +1152,7 @@ test('los cuatro campos que él corrió a mano son los que señaló en el papel,
   // combustible a y el deducible» para abajo. El corrimiento es por campo a propósito: la calibración mueve la
   // hoja entera y moverla por uno de estos rompería los demás, que ya caen bien.
   const conCorrimiento = CAMPOS.filter((c) => c.corrimiento).map((c) => c.id).sort();
-  assert.deepEqual(conCorrimiento, ['cartaPoderPrecio', 'combustiblePrecio', 'deducible', 'fechaNacimiento', 'seguro', 'seguroTerceros']);
+  assert.deepEqual(conCorrimiento, ['carroMarcaLinea', 'carroTipo', 'cartaPoderPrecio', 'combustiblePrecio', 'deducible', 'fechaNacimiento', 'kmSalida', 'seguro', 'seguroTerceros']);
   assert.deepEqual(campoPorId('seguroTerceros').corrimiento, { x: 3 });
   assert.deepEqual(campoPorId('seguro').corrimiento, { x: 3 });
   assert.deepEqual(campoPorId('combustiblePrecio').corrimiento, { y: 3 });
@@ -1164,6 +1164,10 @@ test('los cuatro campos que él corrió a mano son los que señaló en el papel,
   // y lo que comparte renglón con ellos NO se movió: él dijo que caía bien
   assert.equal(campoPorId('nacionalidad').corrimiento, undefined, 'la nacionalidad comparte renglón con la fecha');
   assert.equal(campoPorId('cartaPoderDestino').corrimiento, undefined, '«lo del salvador cayó bien»');
+  // 9 de diciembre, tercera vuelta: el bloque del carro sube, pero NO entero.
+  for (const id of ['carroTipo', 'carroMarcaLinea', 'kmSalida']) assert.deepEqual(campoPorId(id).corrimiento, { y: -3 }, id);
+  // «PLACA DEJALA COMO ESTA. NO SE MUEVE. MODELO TAMPOCO LO TOQUES». El color no lo nombró: tampoco se toca.
+  for (const id of ['carroPlacas', 'carroModelo', 'carroColor']) assert.equal(campoPorId(id).corrimiento, undefined, id);
   // cada uno dice en su nota quién lo pidió: sin eso, el que venga mañana no sabe si puede quitarlo
   for (const id of conCorrimiento) assert.match(campoPorId(id).nota, /CORRIMIENTO/, id);
 });
