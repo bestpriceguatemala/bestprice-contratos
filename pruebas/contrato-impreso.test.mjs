@@ -2490,3 +2490,23 @@ test('el sistema sigue guardando y mostrando el nombre como él lo escribió: la
   assert.equal(c.nombres, 'juan carlos', 'la ficha no se toca');
   assert.equal(c.apellidos, 'peña áñez');
 });
+
+test('las cajas de la tarjeta NO son type="password": Chrome autollenaba el correo y la clave del dueño', () => {
+  // 9 de diciembre de 2026: «en el apartado donde va la tarjeta, por alguna razón se autollena con un correo
+  // electrónico». No era el sistema: el CBC era `type="password"`, Chrome leía «texto + contraseña» como un
+  // formulario de ingreso, y metía el correo guardado en el número de tarjeta y la CONTRASEÑA en el CBC. Los
+  // dos salieron impresos en contratos de verdad. `autocomplete="off"` no lo evita: Chrome lo ignora ahí.
+  const c = contenedorFalso();
+  pintarContratoImpreso(c, entrada(), { almacen: almacenEspia() });
+  const pantalla = c.innerHTML;
+  assert.ok(pantalla.includes('id="hc-t0-numero"'), 'la caja del número está');
+  assert.ok(pantalla.includes('id="hc-t0-cbc"'), 'la del CBC está');
+  assert.ok(!/type="password"/.test(pantalla), 'ninguna caja de esta pantalla puede ser type="password"');
+  // el CBC se sigue tapando, con CSS
+  assert.match(pantalla, /id="hc-t0-cbc"[^>]*class="hc-oculto"/);
+  const hoja = pantalla;
+  const css = readFileSync(new URL('../css/contrato-papel.css', import.meta.url), 'utf8');
+  assert.match(css, /\.hc-oculto \{[^}]*-webkit-text-security:\s*disc;/, 'la clase que lo tapa existe en el CSS');
+  // y ninguna de las dos se llama como un campo de ingreso
+  assert.ok(!/name="(usuario|user|username|email|correo|clave|password|contrase)/i.test(hoja), 'ningún name de ingreso');
+});

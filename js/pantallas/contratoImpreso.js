@@ -685,10 +685,20 @@ function notasDelTraspaso({ puestas, descartadas }) {
 function cajasDeTarjetas(contrato) {
   const guardadas = Array.isArray(contrato?.tarjetas) ? contrato.tarjetas : [];
   if (!guardadas.length) return '';
+  // NINGUNA de estas dos es `type="password"`, y no puede volver a serlo.
+  //
+  // Lo eran —el CBC— hasta el 9 de diciembre de 2026, y Chrome leía la pareja «caja de texto + caja de
+  // contraseña» como un formulario de ingreso: AUTOLLENABA el número de tarjeta con el correo guardado del
+  // dueño y el CBC con su CONTRASEÑA, y los dos salían impresos en el contrato que firma el cliente. Él lo vio:
+  // «en el apartado donde va la tarjeta, por alguna razón se autollena con un correo electrónico». El
+  // `autocomplete="off"` no lo evita: Chrome lo ignora a propósito en lo que cree que es un ingreso.
+  //
+  // El CBC se sigue tapando en pantalla, pero con CSS (`hc-oculto`), que no dispara nada. Y las dos llevan un
+  // `name` que no se parece a usuario ni a contraseña, como el de la clave del área de dinero.
   const una = (t, i) => `<fieldset class="hc-tarjeta">
       <legend>Tarjeta ${i + 1}${t?.ultimos4 ? ` (${esc(enmascarado(t.ultimos4))})` : ''}</legend>
-      <label>Número completo <input type="text" id="hc-t${i}-numero" inputmode="numeric" autocomplete="off" spellcheck="false"></label>
-      <label>CBC <input type="password" id="hc-t${i}-cbc" inputmode="numeric" autocomplete="off" spellcheck="false" size="5"></label>
+      <label>Número completo <input type="text" id="hc-t${i}-numero" name="numero-de-tarjeta-del-cliente" inputmode="numeric" autocomplete="off" spellcheck="false"></label>
+      <label>CBC <input type="text" id="hc-t${i}-cbc" name="cbc-de-la-tarjeta-del-cliente" class="hc-oculto" inputmode="numeric" autocomplete="off" spellcheck="false" size="5"></label>
     </fieldset>`;
   return `<section class="hc-tarjetas no-imprimir" aria-label="Número completo y CBC">
     <p class="comp-ayuda">${esc(AVISO_DE_TARJETA)}</p>

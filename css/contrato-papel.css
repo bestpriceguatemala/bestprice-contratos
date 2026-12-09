@@ -57,6 +57,13 @@
   gap: 4px;
 }
 
+/* El CBC se tapa en pantalla con CSS y NO con `type="password"`: la pareja texto + contraseña hacía que Chrome
+   leyera el bloque como un ingreso y autollenara el correo y la contraseña del dueño (9 de diciembre de 2026). */
+.hc-oculto {
+  -webkit-text-security: disc;
+  text-security: disc;
+}
+
 /* Las nueve casillas de letra blanca: una marca por casilla, y arriba (junto al botón de imprimir) lo que quedó en blanco. */
 .hc-blancos { margin: 12px 0; display: grid; gap: 4px; }
 .hc-blancos .comp-ayuda { margin: 0 0 4px; }
