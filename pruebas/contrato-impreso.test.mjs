@@ -751,7 +751,7 @@ test('la calibración es UN solo transform, el del lienzo: ningún campo tiene e
   const hoja = html();
   assert.equal((hoja.match(/transform:/g) || []).length, 1, 'un solo transform en toda la hoja');
   assert.equal((hoja.match(/transform-origin:/g) || []).length, 1);
-  assert.match(hoja, /<div class="hc-lienzo" style="transform-origin:17\.9mm 18\.52mm;transform:translate\(-8\.9mm, 26\.5mm\) scale\(1\.06\);">/);
+  assert.match(hoja, /<div class="hc-lienzo" style="transform-origin:17\.9mm 18\.52mm;transform:translate\(-4\.9mm, 26\.5mm\) scale\(1\);">/);
   const campos = hoja.match(/<div class="hc-campo[^>]*>/g);
   assert.ok(campos.length > 20);
   assert.ok(campos.every((c) => !/transform|translate|scale/.test(c)), 'un campo trae su propio corrimiento');
@@ -1223,12 +1223,12 @@ test('el selector de papel de la pantalla de calibrar: carta y oficio, se escoge
     // guardar: el papel viaja con el corrimiento y la escala
     c.nodo('#hc-nombre').oyentes.input({ target: { value: 'Larga' } });
     c.nodo('[data-accion="guardar"]').oyentes.click();
-    assert.deepEqual(leerCalibraciones(almacen).impresoras.Larga, { dx: -8.9, dy: 26.5, escala: 1.06, papel: 'oficio' });
+    assert.deepEqual(leerCalibraciones(almacen).impresoras.Larga, { dx: -4.9, dy: 26.5, escala: 1, papel: 'oficio' });
     assert.equal(calibracionActiva(almacen).cal.papel, 'oficio');
     // las flechas no pierden el papel
     nav.doc.keydown({ key: 'ArrowRight', target: { matches: () => false }, preventDefault() {} });
     assert.equal(pantalla.cal().papel, 'oficio');
-    assert.equal(pantalla.cal().dx, -8.4, 'la flecha mueve 0.5 mm desde los -8.9 de fábrica');
+    assert.equal(pantalla.cal().dx, -4.4, 'la flecha mueve 0.5 mm desde los -4.9 de fábrica');
     // y volver a la carta
     c.nodo('#hc-papel').oyentes.change({ target: { value: 'carta' } });
     assert.equal(pantalla.cal().papel, 'carta');
@@ -1623,11 +1623,11 @@ test('en la pantalla de calibrar las flechas, Shift, Ctrl y +/− mueven la hoja
     assert.equal(tecla('ArrowDown', { shiftKey: true }), true);
     assert.equal(Math.round((pantalla.cal().dy - inicial.dy) * 1000) / 1000, 0.1);
     tecla('ArrowLeft', { ctrlKey: true });
-    assert.equal(pantalla.cal().dx, -13.4, 'de los -8.9 de fábrica: +0.5 con la flecha y -5 con Ctrl');
+    assert.equal(pantalla.cal().dx, -9.4, 'de los -4.9 de fábrica: +0.5 con la flecha y -5 con Ctrl');
     tecla('+');
     assert.equal(pantalla.cal().escala, inicial.escala + 0.005);
     // la hoja de prueba se volvió a dibujar con lo nuevo
-    assert.ok(c.vista().includes('translate(-13.4mm, 26.6mm)'));
+    assert.ok(c.vista().includes('translate(-9.4mm, 26.6mm)'));
     // una tecla ajena no se traga ni cambia nada
     const antes = { ...pantalla.cal() };
     assert.equal(tecla('a'), false);
@@ -1747,7 +1747,7 @@ test('la pantalla de calibrar empieza en la calibración de fábrica y dibuja la
   const pantalla = pintarCalibracion(c, { almacen: almacenEspia(), alVolver() {} });
   assert.deepEqual(pantalla.cal(), { ...CALIBRACION_DE_FABRICA });
   assert.ok(c.vista().includes('hoja-de-prueba'));
-  assert.match(c.nodo('[data-pieza="lectura"]').textContent, /^Ajuste: 8\.9 mm a la izquierda, 26\.5 mm hacia abajo, 106\.0 % del tamaño de Excel\.$/);
+  assert.match(c.nodo('[data-pieza="lectura"]').textContent, /^Ajuste: 4\.9 mm a la izquierda, 26\.5 mm hacia abajo, 100\.0 % del tamaño de Excel\.$/);
   for (const accion of ['imprimir-prueba', 'guardar', 'fabrica', 'volver']) assert.ok(c.innerHTML.includes(`data-accion="${accion}"`), accion);
 });
 

@@ -739,8 +739,8 @@ test('ESCALA_QUE_CABE es la más grande, en centésimas, con la que la hoja cabe
   assert.equal(caben(ESCALA_QUE_CABE + 0.01), false, 'una centésima más ya no cabe');
   // Desde el 4 de diciembre de 2026 la de fábrica NO es un valor inventado para que quepa: son las medidas de
   // las fotos del formulario del dueño (ver el comentario en hojaContrato.js). Por eso ya no vale ESCALA_QUE_CABE.
-  assert.deepEqual({ ...CALIBRACION_DE_FABRICA }, { dx: -8.9, dy: 26.5, escala: 1.06 });
-  assert.equal(CALIBRACION_DE_FABRICA.escala, 1.06, 'su tamaño, medido contra las rayas del formulario');
+  assert.deepEqual({ ...CALIBRACION_DE_FABRICA }, { dx: -4.9, dy: 26.5, escala: 1 });
+  assert.equal(CALIBRACION_DE_FABRICA.escala, 1, 'a su tamaño: «no cambies tamaño de hoja», dijo él');
   assert.ok(Object.isFrozen(CALIBRACION_DE_FABRICA), 'nadie puede cambiar la de fábrica por descuido');
   assert.ok(calibracionValida(CALIBRACION_DE_FABRICA));
 });
@@ -1122,5 +1122,5 @@ test('calibracionActiva: con una impresora guardada trae su ajuste, y entrega un
   assert.equal(calibracionActiva(almacen).cal.dx, 1.5, 'cambiar lo devuelto no cambia lo guardado');
   const deFabrica = calibracionActiva(almacenEnMemoria());
   deFabrica.cal.dx = 99;
-  assert.equal(CALIBRACION_DE_FABRICA.dx, -8.9, 'ni la de fábrica');
+  assert.equal(CALIBRACION_DE_FABRICA.dx, -4.9, 'ni la de fábrica');
 });

@@ -500,17 +500,20 @@ export const ESCALA_QUE_CABE = Math.floor(((PAPEL.anchoMm - ORIGEN_MM.x - MARGEN
  *   - «de la parte izquierda del papel a donde empiezan los cuadros hay poquito menos de 1 cm»: el marco del
  *     formulario empieza a 9 mm de la orilla izquierda. dx = 9 − 17.9 = **−8.9**.
  *
- * **9 de diciembre de 2026, con la hoja ya en su tamaño.** «Hay que hacer todo más para la derecha, un poquito
- * nada más», y el bloque del carro un poco abajo. Medido contra las rayas verticales del formulario (las dos
- * fotos del papel en blanco), el error NO era parejo: 3.8 mm en la separación del bloque del cliente, 7.1 en la
- * del carro, 11.7 en el borde derecho. Crece hacia la derecha, así que no era corrimiento sino tamaño: la hoja
- * quedaba 6 % angosta. Con **escala 1.06** los tres errores bajan a 1.6, 0.4 y −0.5 mm.
+ * **9 de diciembre de 2026.** «Hay que hacer todo más para la derecha, un poquito nada más». Se corre: dx pasa
+ * de −8.9 a **−4.9**, 4 mm a la derecha, que es lo que le falta a la separación del bloque del carro.
+ *
+ * Se probó subir la escala a 1.06 y él lo paró en seco: «solo lo que te circule debe de corregirse, no cambies
+ * tamaño de hoja ni nada». La hoja va a su tamaño (escala 1) y lo que se mueve es la posición. Queda anotado lo
+ * que dice la medición, por si algún día él lo pide: contra las rayas verticales del formulario el error NO es
+ * parejo —3.8 mm en el bloque del cliente, 7.1 en el del carro, 11.7 en el borde derecho—, y un corrimiento
+ * solo puede clavar uno de los tres. Pero el tamaño es decisión suya, y dijo que no.
  *
  * Esas dos medidas suyas son las DOS ESQUINAS del formulario, y mandan sobre todo lo demás. (Coinciden con lo
  * que habían dado las fotos: 8.70 mm medidos contra los 9 mm de su regla. Entre medio se probó dx = −1, por
  * entender mal un «hay que correr todo más para la derecha»; su regla lo corrigió.)
  */
-export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -8.9, dy: 26.5, escala: 1.06 });
+export const CALIBRACION_DE_FABRICA = Object.freeze({ dx: -4.9, dy: 26.5, escala: 1 });
 
 export const LIMITES = Object.freeze({
   dx: [-40, 40], dy: [-40, 40], escala: [0.5, 1.2],
