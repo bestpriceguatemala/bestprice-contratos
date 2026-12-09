@@ -45,8 +45,7 @@ import { q } from '../nucleo/dinero.js';
 import {
   CAMPOS, ESCALA_EXCEL, ESTIRADO_DE_FILAS, ORIGEN_MM, PAPEL, HOJA_MM, cajaDeRango, campoPorId, fechaParaPapel, acomodoDeTexto,
   transformacionCss, textoDeCalibracion, aplicarTecla, calibracionActiva, guardarCalibracion,
-  leerCalibraciones, CALIBRACION_DE_FABRICA, calibracionValida, camposQueSeImprimen, camposQueSePuedenDejarEnBlanco, TARIFAS_DEL_PAPEL, PASOS, camposFueraDelPapel, papelDe, PAPELES,
-} from '../nucleo/hojaContrato.js';
+  leerCalibraciones, CALIBRACION_DE_FABRICA, calibracionValida, camposQueSeImprimen, camposQueSePuedenDejarEnBlanco, TARIFAS_DEL_PAPEL, PASOS, camposFueraDelPapel, papelDe, PAPELES, cajaDelCampo} from '../nucleo/hojaContrato.js';
 import { dinero, vencimientoTarjeta } from '../ui.js';
 import { cargarContrato, cargarClientes, cargarFlota } from '../datos.js';
 import { tomarTraspaso } from './traspasoDeTarjetas.js';
@@ -367,7 +366,7 @@ const mm = (n) => `${Math.round(n * 1000) / 1000}mm`;
 
 /** El estilo de posición de un campo: su caja en la carta SIN calibración (la calibración es del lienzo entero). */
 function estiloDeCaja(campo) {
-  const caja = cajaDeRango(campo.rango);
+  const caja = cajaDelCampo(campo);
   return `left:${mm(ORIGEN_MM.x + caja.x)};top:${mm(ORIGEN_MM.y + caja.y)};width:${mm(caja.ancho)};height:${mm(caja.alto)};`
     + `font-size:${Math.round(campo.pt * ESCALA_EXCEL * 1000) / 1000}pt;`;
 }
@@ -539,7 +538,7 @@ export function htmlHojaDePrueba(cal = CALIBRACION_DE_FABRICA, { impresora = nul
   // Las casillas cuyo formulario ya trae la Q: la muestra se dibuja con `campoHtml`, o sea EXACTAMENTE como saldrá en el contrato (la Q a la izquierda, el número a la derecha).
   const muestras = CAMPOS.filter((c) => c.papelTraeLaQ).map((c) => campoHtml(c, MUESTRA_DE_DINERO).replace('class="', 'class="hp-muestra ').replace('data-campo=', 'data-muestra=')).join('\n    ');
   const insignias = HITOS.map((h) => {
-    const caja = cajaDeRango(campoPorId(h.id).rango);
+    const caja = cajaDelCampo(campoPorId(h.id));
     return `<b class="hp-hito" data-hito="${h.n}" style="left:${mm(ORIGEN_MM.x + caja.x)};top:${mm(ORIGEN_MM.y + caja.y)}">${h.n}</b>`;
   }).join('');
   const esquina = (x, y, clase) => `<i class="hp-cruz ${clase}" style="left:${mm(ORIGEN_MM.x + x)};top:${mm(ORIGEN_MM.y + y)}"></i>`;

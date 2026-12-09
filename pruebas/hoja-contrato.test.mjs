@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  PAPEL, ESCALA_EXCEL, MM_POR_UNIDAD, MM_POR_UNIDAD_FILA, ESTIRADO_DE_FILAS, ORIGEN_MM, ANCHOS, ALTOS, HOJA_UNIDADES, HOJA_MM, CAMPOS,
+  PAPEL, ESCALA_EXCEL, MM_POR_UNIDAD, MM_POR_UNIDAD_FILA, ESTIRADO_DE_FILAS, ORIGEN_MM, ANCHOS, ALTOS, HOJA_UNIDADES, HOJA_MM, CAMPOS, cajaDelCampo,
   cajaDeRango, campoPorId, camposQueSeImprimen, fechaParaPapel, textoSeSale, huecosDeLado, acomodoDeTexto,
   ESCALA_QUE_CABE, CALIBRACION_DE_FABRICA, LIMITES, PASOS, calibracionValida, limitar, aplicarTecla,
   cajaEnPapel, transformacionCss, textoDeCalibracion, TARIFAS_DEL_PAPEL, camposFueraDelPapel, PAPELES, PAPEL_POR_OMISION, papelDe,
@@ -1123,4 +1123,45 @@ test('calibracionActiva: con una impresora guardada trae su ajuste, y entrega un
   const deFabrica = calibracionActiva(almacenEnMemoria());
   deFabrica.cal.dx = 99;
   assert.equal(CALIBRACION_DE_FABRICA.dx, -4.9, 'ni la de fábrica');
+});
+
+// ---------------------------------------------------------------------------------------------------
+// El corrimiento de un campo suelto
+// ---------------------------------------------------------------------------------------------------
+
+test('cajaDelCampo: sin corrimiento es la caja de su rango, tal cual', () => {
+  const campo = campoPorId('apellido1');
+  assert.equal(campo.corrimiento, undefined, 'la mayoría no lleva corrimiento, y así debe quedarse');
+  assert.deepEqual(cajaDelCampo(campo), cajaDeRango(campo.rango));
+});
+
+test('cajaDelCampo: con corrimiento mueve la caja y NO cambia su tamaño', () => {
+  const base = cajaDeRango('V27:X27');
+  const movido = cajaDelCampo({ rango: 'V27:X27', corrimiento: { x: 3, y: -2 } });
+  assert.equal(movido.x, base.x + 3);
+  assert.equal(movido.y, base.y - 2);
+  assert.equal(movido.ancho, base.ancho, 'el ancho no se toca');
+  assert.equal(movido.alto, base.alto, 'el alto tampoco');
+  // uno solo de los dos también vale
+  assert.equal(cajaDelCampo({ rango: 'V27:X27', corrimiento: { x: 3 } }).y, base.y);
+  assert.equal(cajaDelCampo({ rango: 'V27:X27', corrimiento: { y: 3 } }).x, base.x);
+});
+
+test('los cuatro campos que él corrió a mano son los que señaló en el papel, y nadie más', () => {
+  // 9 de diciembre de 2026, leyendo el contrato impreso: «lo de seguros a terceros, ldw» a la derecha; «lo del
+  // combustible a y el deducible» para abajo. El corrimiento es por campo a propósito: la calibración mueve la
+  // hoja entera y moverla por uno de estos rompería los demás, que ya caen bien.
+  const conCorrimiento = CAMPOS.filter((c) => c.corrimiento).map((c) => c.id).sort();
+  assert.deepEqual(conCorrimiento, ['combustiblePrecio', 'deducible', 'seguro', 'seguroTerceros']);
+  assert.deepEqual(campoPorId('seguroTerceros').corrimiento, { x: 3 });
+  assert.deepEqual(campoPorId('seguro').corrimiento, { x: 3 });
+  assert.deepEqual(campoPorId('combustiblePrecio').corrimiento, { y: 3 });
+  assert.deepEqual(campoPorId('deducible').corrimiento, { y: 3 });
+  // cada uno dice en su nota quién lo pidió: sin eso, el que venga mañana no sabe si puede quitarlo
+  for (const id of conCorrimiento) assert.match(campoPorId(id).nota, /CORRIMIENTO/, id);
+});
+
+test('un campo corrido sigue cabiendo en el papel', () => {
+  // Correr un campo puede sacarlo de la hoja: lo que se mueve a mano también se vigila.
+  assert.deepEqual(camposFueraDelPapel(CALIBRACION_DE_FABRICA), []);
 });

@@ -20,8 +20,7 @@ import {
 import { dejarTraspaso, tomarTraspaso, olvidarTraspaso } from '../js/pantallas/traspasoDeTarjetas.js';
 import {
   CAMPOS, ORIGEN_MM, PAPEL, ESCALA_EXCEL, ESTIRADO_DE_FILAS, cajaDeRango, campoPorId, leerCalibraciones, calibracionActiva, CALIBRACION_DE_FABRICA,
-  CLAVE_DE_CALIBRACIONES, guardarCalibracion, PASOS, PAPELES, PAPEL_POR_OMISION, papelDe,
-} from '../js/nucleo/hojaContrato.js';
+  CLAVE_DE_CALIBRACIONES, guardarCalibracion, PASOS, PAPELES, PAPEL_POR_OMISION, papelDe, cajaDelCampo} from '../js/nucleo/hojaContrato.js';
 import { construirContrato, irDespuesDeGuardar } from '../js/pantallas/sacarCarro.js';
 import { contratoParaGuardar } from '../js/datos.js';
 import { construirCliente } from '../js/nucleo/cliente.js';
@@ -769,7 +768,7 @@ test('cada campo cae en su caja de la tabla (más el origen de la hoja en la car
   const hoja = html();
   for (const id of ['carroPlacas', 'fechaSalida', 'nombre1', 'tarjeta1Banco', 'empleadoCodigo', 'seguroTerceros', 'documentoExpira']) {
     const campo = campoPorId(id);
-    const caja = cajaDeRango(campo.rango);
+    const caja = cajaDelCampo(campo);   // con su corrimiento, si lo trae
     const { css } = estiloDe(hoja, id);
     const mm = (clave) => Number.parseFloat(css[clave]);
     assert.ok(css.left.endsWith('mm') && css.top.endsWith('mm') && css.width.endsWith('mm') && css.height.endsWith('mm'), id);
