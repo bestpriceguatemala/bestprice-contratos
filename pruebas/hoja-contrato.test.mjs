@@ -1152,11 +1152,18 @@ test('los cuatro campos que él corrió a mano son los que señaló en el papel,
   // combustible a y el deducible» para abajo. El corrimiento es por campo a propósito: la calibración mueve la
   // hoja entera y moverla por uno de estos rompería los demás, que ya caen bien.
   const conCorrimiento = CAMPOS.filter((c) => c.corrimiento).map((c) => c.id).sort();
-  assert.deepEqual(conCorrimiento, ['combustiblePrecio', 'deducible', 'seguro', 'seguroTerceros']);
+  assert.deepEqual(conCorrimiento, ['cartaPoderPrecio', 'combustiblePrecio', 'deducible', 'fechaNacimiento', 'seguro', 'seguroTerceros']);
   assert.deepEqual(campoPorId('seguroTerceros').corrimiento, { x: 3 });
   assert.deepEqual(campoPorId('seguro').corrimiento, { x: 3 });
   assert.deepEqual(campoPorId('combustiblePrecio').corrimiento, { y: 3 });
   assert.deepEqual(campoPorId('deducible').corrimiento, { y: 3 });
+  // 9 de diciembre, segunda vuelta: «la fecha de nacimiento, SOLO LA FECHA, correla más para la izquierda» y
+  // «el cuadrante donde dice carta de frontera, correlo más a la derecha».
+  assert.deepEqual(campoPorId('fechaNacimiento').corrimiento, { x: -3 });
+  assert.deepEqual(campoPorId('cartaPoderPrecio').corrimiento, { x: 3 });
+  // y lo que comparte renglón con ellos NO se movió: él dijo que caía bien
+  assert.equal(campoPorId('nacionalidad').corrimiento, undefined, 'la nacionalidad comparte renglón con la fecha');
+  assert.equal(campoPorId('cartaPoderDestino').corrimiento, undefined, '«lo del salvador cayó bien»');
   // cada uno dice en su nota quién lo pidió: sin eso, el que venga mañana no sabe si puede quitarlo
   for (const id of conCorrimiento) assert.match(campoPorId(id).nota, /CORRIMIENTO/, id);
 });
